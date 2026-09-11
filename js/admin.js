@@ -92,11 +92,12 @@ function handleImageSelect(file) {
         return;
     }
     selectedFile = file;
+    document.getElementById('imageFileName').textContent = file.name;
     const reader = new FileReader();
     reader.onload = (e) => {
         document.getElementById('previewImg').src = e.target.result;
         document.getElementById('imagePreview').classList.remove('hidden');
-        document.querySelector('.image-upload-label').style.display = 'none';
+        document.querySelector('.image-upload-btn').style.display = 'none';
     };
     reader.readAsDataURL(file);
 }
@@ -105,9 +106,10 @@ function clearImageSelection() {
     selectedFile = null;
     document.getElementById('itemImage').value = '';
     document.getElementById('itemImageFile').value = '';
+    document.getElementById('imageFileName').textContent = 'اختر صورة من الجهاز';
     document.getElementById('previewImg').src = '';
     document.getElementById('imagePreview').classList.add('hidden');
-    document.querySelector('.image-upload-label').style.display = '';
+    document.querySelector('.image-upload-btn').style.display = '';
 }
 
 async function uploadImage(file) {
@@ -256,11 +258,13 @@ function openEditModal(id) {
         const imgSrc = existingImg.startsWith('http') ? existingImg : '../' + existingImg.replace(/^\.\.\/+/, '');
         document.getElementById('previewImg').src = imgSrc;
         document.getElementById('imagePreview').classList.remove('hidden');
-        document.querySelector('.image-upload-label').style.display = 'none';
+        document.querySelector('.image-upload-btn').style.display = 'none';
+        document.getElementById('imageFileName').textContent = 'صورة موجودة';
     } else {
         document.getElementById('previewImg').src = '';
         document.getElementById('imagePreview').classList.add('hidden');
-        document.querySelector('.image-upload-label').style.display = '';
+        document.querySelector('.image-upload-btn').style.display = '';
+        document.getElementById('imageFileName').textContent = 'اختر صورة من الجهاز';
     }
 
     EL.itemModal.classList.remove('hidden');
@@ -466,31 +470,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     // === رفع الصور ===
-    const imageFile = document.getElementById('itemImageFile');
-    const uploadArea = document.getElementById('imageUploadArea');
-
-    imageFile.addEventListener('change', (e) => {
+    document.getElementById('itemImageFile').addEventListener('change', (e) => {
         if (e.target.files[0]) handleImageSelect(e.target.files[0]);
     });
 
     document.getElementById('removeImage').addEventListener('click', (e) => {
         e.preventDefault();
         clearImageSelection();
-    });
-
-    uploadArea.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        uploadArea.classList.add('dragover');
-    });
-
-    uploadArea.addEventListener('dragleave', () => {
-        uploadArea.classList.remove('dragover');
-    });
-
-    uploadArea.addEventListener('drop', (e) => {
-        e.preventDefault();
-        uploadArea.classList.remove('dragover');
-        if (e.dataTransfer.files[0]) handleImageSelect(e.dataTransfer.files[0]);
     });
 
     // === فلترة التصنيفات ===

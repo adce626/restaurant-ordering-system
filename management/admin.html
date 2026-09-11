@@ -139,19 +139,18 @@
 
                         <div class="form-group">
                             <label>الصورة</label>
-                            <div id="imageUploadArea" class="image-upload-area">
+                            <div class="image-upload-simple">
+                                <input type="file" id="itemImageFile" accept="image/jpeg,image/png,image/webp">
+                                <label for="itemImageFile" class="image-upload-btn">
+                                    <i data-lucide="image"></i>
+                                    <span id="imageFileName">اختر صورة من الجهاز</span>
+                                </label>
                                 <div id="imagePreview" class="image-preview hidden">
                                     <img id="previewImg" src="" alt="معاينة">
                                     <button type="button" id="removeImage" class="btn-remove-image" aria-label="حذف الصورة">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 18L18 6M6 6l12 12"/></svg>
                                     </button>
                                 </div>
-                                <label for="itemImageFile" class="image-upload-label">
-                                    <i data-lucide="upload-cloud"></i>
-                                    <span>اضغط لرفع صورة</span>
-                                    <span class="upload-hint">JPG, PNG, WebP — حد أقصى 2MB</span>
-                                </label>
-                                <input type="file" id="itemImageFile" accept="image/jpeg,image/png,image/webp" class="sr-only">
                             </div>
                             <input type="hidden" id="itemImage">
                         </div>

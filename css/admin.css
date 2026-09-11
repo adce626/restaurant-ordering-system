@@ -753,54 +753,42 @@
 }
 
 /* ===== رفع الصور ===== */
-.sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0,0,0,0);
-    border: 0;
-}
-
-.image-upload-area {
-    position: relative;
-    width: 100%;
-    min-height: 120px;
-    border: 2px dashed var(--color-border, rgba(255,255,255,0.15));
-    border-radius: 0.75rem;
-    overflow: hidden;
-    transition: border-color 0.2s;
-}
-
-.image-upload-area:hover {
-    border-color: var(--color-primary, #FF8C00);
-}
-
-.image-upload-label {
+.image-upload-simple {
     display: flex;
     flex-direction: column;
+    gap: 0.5rem;
+}
+
+.image-upload-simple input[type="file"] {
+    display: none;
+}
+
+.image-upload-btn {
+    display: inline-flex;
     align-items: center;
-    justify-content: center;
-    gap: 0.4rem;
-    padding: 1.5rem 1rem;
-    cursor: pointer;
-    text-align: center;
-    color: var(--color-text-muted, #6b7280);
+    gap: 0.5rem;
+    padding: 0.6rem 1rem;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid var(--color-border, rgba(255,255,255,0.15));
+    border-radius: 0.6rem;
+    color: var(--color-text-secondary, #9ca3af);
+    font-family: inherit;
     font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    width: fit-content;
 }
 
-.image-upload-label i {
-    width: 32px;
-    height: 32px;
+.image-upload-btn:hover {
+    border-color: var(--color-primary, #FF8C00);
+    color: #fff;
+    background: rgba(255,140,0,0.08);
+}
+
+.image-upload-btn i {
+    width: 18px;
+    height: 18px;
     color: var(--color-primary, #FF8C00);
-    opacity: 0.7;
-}
-
-.upload-hint {
-    font-size: 0.7rem;
-    opacity: 0.6;
 }
 
 .image-preview {
@@ -813,6 +801,8 @@
     height: 160px;
     object-fit: cover;
     display: block;
+    border-radius: 0.5rem;
+    border: 1px solid var(--color-border, rgba(255,255,255,0.1));
 }
 
 .btn-remove-image {
@@ -840,13 +830,4 @@
 .btn-remove-image svg {
     width: 16px;
     height: 16px;
-}
-
-.image-upload-area:has(.image-preview) .image-upload-label {
-    display: none;
-}
-
-.image-upload-area.dragover {
-    border-color: var(--color-primary, #FF8C00);
-    background: rgba(255,140,0,0.05);
 }
