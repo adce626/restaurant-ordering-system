@@ -1,6 +1,34 @@
 /* ============================================
    RANNAGHOR - ORDER FUNCTIONS
+   Real Supabase flow, no simulation, UUID order numbers
    ============================================ */
+
+const ORDER_STATUSES = ['received', 'preparing', 'ready', 'served'];
+const STATUS_FLOW = { received: 0, preparing: 1, ready: 2, served: 3 };
+
+function generateOrderNumber() {
+    const ts = Date.now().toString(36).toUpperCase();
+    const rand = Math.random().toString(36).substring(2, 6).toUpperCase();
+    return `ORD-${ts}-${rand}`;
+}
+
+function canTransitionStatus(current, next) {
+    if (!current || !next) return false;
+    const ci = STATUS_FLOW[current] ?? -1;
+    const ni = STATUS_FLOW[next] ?? -1;
+    return ni === ci + 1;
+}
+
+function getEstimatedTime(items) {
+    const categories = new Set(items.map(i => i.category));
+    const hasMainOrGrill = categories.has('main') || categories.has('grill');
+    const hasDessert = categories.has('dessert');
+    const totalItems = items.reduce((s, i) => s + (i.qty || 1), 0);
+
+    if (hasMainOrGrill) return totalItems > 4 ? '25-35 دقيقة' : '15-20 دقيقة';
+    if (hasDessert) return '10-15 دقيقة';
+    return '5-10 دقائق';
+}
 
 async function placeOrder() {
     if (state.cart.length === 0) {
@@ -8,120 +36,129 @@ async function placeOrder() {
         return;
     }
 
+    const btn = document.getElementById('placeOrder');
+    if (btn) { btn.disabled = true; btn.textContent = 'جاري الإرسال...'; }
+
     const orderNumber = generateOrderNumber();
+    const subtotal = state.cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+    const vat = Math.round(subtotal * CONFIG.vatRate * 100) / 100;
+    const total = subtotal + vat;
+    const instructions = DOM.instructions?.value?.trim() || '';
 
     const order = {
-        id: orderNumber,
-        table: state.currentTable,
-        items: [...state.cart],
-        subtotal: state.cart.reduce((sum, item) => sum + (item.price * item.qty), 0),
-        vat: Math.round(state.cart.reduce((sum, item) => sum + (item.price * item.qty), 0) * CONFIG.vatRate),
-        total: 0,
-        instructions: DOM.instructions?.value || '',
-        status: 'received',
-        timestamp: new Date().toISOString()
+        order_number: orderNumber,
+        table_number: parseInt(state.currentTable),
+        items: state.cart.map(i => ({ id: i.id, name: i.name, price: i.price, qty: i.qty, image: i.image, category: i.category })),
+        subtotal, vat, total, instructions,
+        status: 'received'
     };
-    order.total = order.subtotal + order.vat;
 
-    if (typeof SUPABASE_URL !== 'undefined' && SUPABASE_URL !== 'YOUR_SUPABASE_URL') {
+    let savedToSupabase = false;
+
+    if (typeof supabaseClient !== 'undefined') {
         try {
             const { data, error } = await supabaseClient
                 .from('orders')
-                .insert([{
-                    order_number: order.id,
-                    table_number: parseInt(order.table),
-                    items: order.items,
-                    subtotal: order.subtotal,
-                    vat: order.vat,
-                    total: order.total,
-                    instructions: order.instructions,
-                    status: order.status
-                }])
-                .select();
+                .insert([order])
+                .select()
+                .single();
 
             if (error) throw error;
+            savedToSupabase = true;
+
+            const localOrder = {
+                id: data.id,
+                order_number: orderNumber,
+                table_number: order.table_number,
+                items: order.items,
+                subtotal: order.subtotal,
+                vat: order.vat,
+                total: order.total,
+                instructions: order.instructions,
+                status: 'received',
+                created_at: data.created_at,
+                updated_at: data.updated_at
+            };
+            state.orders.unshift(localOrder);
         } catch (err) {
-            console.error('خطأ في حفظ الطلب:', err.message);
-            showToast('تم حفظ الطلب محلياً (وضع عدم الاتصال)', 'info');
+            console.error('Supabase error:', err.message);
         }
     }
 
-    state.orders.unshift(order);
+    if (!savedToSupabase) {
+        const localOrder = {
+            id: 'local_' + Date.now(),
+            order_number: orderNumber,
+            table_number: order.table_number,
+            items: order.items,
+            subtotal: order.subtotal,
+            vat: order.vat,
+            total: order.total,
+            instructions: order.instructions,
+            status: 'received',
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+        };
+        state.orders.unshift(localOrder);
+    }
+
     saveToStorage();
 
     state.cart = [];
     updateCart();
     if (DOM.instructions) DOM.instructions.value = '';
-
     updateOrderBadges();
     closeCart();
+
     showSuccessModal(orderNumber);
 
-    if (typeof SUPABASE_URL !== 'undefined' && SUPABASE_URL !== 'YOUR_SUPABASE_URL') {
-        subscribeToOrderUpdates(orderNumber);
-    } else {
-        simulateOrderProgress(orderNumber);
-    }
+    subscribeToOrderUpdates(orderNumber);
+
+    if (btn) { btn.disabled = false; btn.textContent = 'تقديم الطلب'; }
 }
 
-function generateOrderNumber() {
-    return Math.floor(10000 + Math.random() * 90000);
-}
-
-function simulateOrderProgress(orderNumber) {
-    const { preparing, ready, served } = CONFIG.orderStatusDelay;
-
-    setTimeout(() => {
-        updateOrderStatus(orderNumber, 'preparing');
-        showToast('👨‍🍳 طلبك قيد التحضير!');
-    }, preparing);
-
-    setTimeout(() => {
-        updateOrderStatus(orderNumber, 'ready');
-        showToast('🍽️ طلبك جاهز!');
-    }, ready);
-
-    setTimeout(() => {
-        updateOrderStatus(orderNumber, 'served');
-        showToast('✅ تم التقديم. بالهنا والشفا!');
-        updateOrderBadges();
-        setTimeout(() => showRatingModal(orderNumber), 5000);
-    }, served);
-}
-
-function updateOrderStatus(orderNumber, newStatus) {
-    const order = state.orders.find(o => String(o.id) === String(orderNumber));
-
-    if (!order) {
-        console.warn(`الطلب #${orderNumber} غير موجود في الحالة المحلية.`);
-        return;
-    }
-
-    const statusIndex = { 'received': 0, 'preparing': 1, 'ready': 2, 'served': 3 };
-    const normalizedStatus = String(newStatus || '').toLowerCase();
-    const newStatusIndex = statusIndex[normalizedStatus] ?? 0;
-
-    if (DOM.trackOrderModal && !DOM.trackOrderModal.classList.contains('hidden')) {
-        order.status = newStatus;
-        renderTrackOrders();
-    }
+function updateOrderStatus(orderNumber, newStatus, createdAt) {
+    const order = state.orders.find(o => String(o.order_number) === String(orderNumber) || String(o.id) === String(orderNumber));
+    if (!order) return;
 
     order.status = newStatus;
+    order.updated_at = new Date().toISOString();
     saveToStorage();
     updateOrderBadges();
 
     if (DOM.trackOrderModal && !DOM.trackOrderModal.classList.contains('hidden')) {
         renderTrackOrders();
     }
-
     if (DOM.ordersModal && !DOM.ordersModal.classList.contains('hidden')) {
         renderOrders();
+    }
+
+    if (newStatus === 'ready') {
+        const totalItems = order.items.reduce((s, i) => s + (i.qty || 1), 0);
+        const categoryNames = { appetizer: 'مقبلات', main: 'أطباق رئيسية', grill: 'مشويات', dessert: 'حلويات', drinks: 'مشروبات' };
+        const cats = new Set(order.items.map(i => i.category));
+        const catNames = [...cats].map(c => categoryNames[c] || c).join('، ');
+        showToast(`🍽️ طلبك #${orderNumber} جاهز! (${catNames})`, 'success');
+        if ('vibrate' in navigator) navigator.vibrate([200, 100, 200]);
+        if ('Notification' in window && Notification.permission === 'granted') {
+            try {
+                new Notification(`طلبك #${orderNumber} جاهز!`, {
+                    body: 'يمكنك استلام طلبك من المطبخ',
+                    icon: 'assets/images/logo.png',
+                    tag: `order-${orderNumber}`
+                });
+            } catch (e) {}
+        }
+    } else if (newStatus === 'served') {
+        showToast('✅ تم التقديم. بالهنا والشفا!', 'success');
+        setTimeout(() => showRatingModal(orderNumber), 5000);
+    } else if (newStatus === 'preparing') {
+        showToast('👨‍🍳 طلبك قيد التحضير...', 'info');
     }
 }
 
 function updateOrderBadges() {
-    const activeOrdersCount = state.orders.filter(o => o.status !== 'served').length;
-
+    const activeOrdersCount = state.orders.filter(o => o.status !== 'served' && o.status !== 'cancelled').length;
     const badges = [DOM.activeOrdersBadge, DOM.mobileOrdersBadge];
     badges.forEach(badge => {
         if (badge) {
@@ -129,7 +166,6 @@ function updateOrderBadges() {
             badge.classList.toggle('hidden', activeOrdersCount === 0);
         }
     });
-
     if (DOM.floatingTrackOrder) {
         DOM.floatingTrackOrder.classList.toggle('hidden', activeOrdersCount === 0);
     }
@@ -155,20 +191,22 @@ function renderOrders() {
             'received': { label: '<i data-lucide="file-text"></i> مستلم', class: 'active' },
             'preparing': { label: '<i data-lucide="chef-hat"></i> قيد التحضير', class: 'active' },
             'ready': { label: '<i data-lucide="utensils"></i> جاهز', class: 'active' },
-            'served': { label: '<i data-lucide="check-circle"></i> تم التقديم', class: 'completed' }
+            'served': { label: '<i data-lucide="check-circle"></i> تم التقديم', class: 'completed' },
+            'cancelled': { label: '<i data-lucide="x-circle"></i> ملغي', class: 'cancelled' }
         };
 
-        const status = statusConfig[order.status];
-        const orderRatings = state.ratings[order.id];
+        const status = statusConfig[order.status] || statusConfig['received'];
+        const orderRatings = state.ratings[order.order_number || order.id];
         const isRated = orderRatings && Object.keys(orderRatings).length > 0;
         const isServed = order.status === 'served';
+        const orderNumber = order.order_number || order.id;
 
         return `
             <div class="order-item">
                 <div class="order-header">
                     <div>
-                        <div class="order-id">رقم الطلب #${order.id}</div>
-                        <div class="order-time">${formatDate(order.timestamp)}</div>
+                        <div class="order-id">رقم الطلب #${orderNumber}</div>
+                        <div class="order-time">${formatDate(order.created_at)}</div>
                     </div>
                     <span class="order-status ${status.class}">${status.label}</span>
                 </div>
@@ -180,7 +218,7 @@ function renderOrders() {
                         <div class="order-item-row">
                             <span class="order-item-name">
                                 <img src="${item.image}" alt="${item.name}" class="order-item-thumb">
-                                ${item.name} 
+                                ${escapeHTML(item.name)} 
                                 <span class="item-qty">×${item.qty}</span>
                                 ${starsHTML}
                             </span>
@@ -192,7 +230,7 @@ function renderOrders() {
                     <span>الإجمالي (شامل الضريبة)</span>
                     <span class="total-value gradient-text">${CONFIG.currency}${order.total}</span>
                 </div>
-                ${isServed && !isRated ? `<button class="rate-order-btn" onclick="showRatingModal('${order.id}')"><i data-lucide="star"></i>قيّم الأطباق</button>` : ''}
+                ${isServed ? `<button class="rate-order-btn" onclick="try{showRatingModal('${orderNumber}')}catch(e){console.error(e);showToast('خطأ في فتح نافذة التقييم','error')}"><i data-lucide="star"></i>قيّم الأطباق</button>` : ''}
                 ${isRated ? '<span class="rated-badge"><i data-lucide="check-circle"></i> تم التقييم</span>' : ''}
             </div>
         `;
@@ -204,11 +242,11 @@ function renderOrders() {
 function renderTrackOrders() {
     if (!DOM.trackOrderList) return;
 
-    const activeOrders = state.orders;
-    const statusMapping = { 'received': 0, 'preparing': 1, 'ready': 2, 'served': 3 };
+    const activeOrders = state.orders.filter(o => o.status !== 'cancelled');
 
     if (activeOrders.length === 0) {
-        DOM.trackOrderList.innerHTML = '';
+        DOM.trackOrderList.innerHTML = '<div class="no-active-orders"><i data-lucide="inbox"></i><p>لا توجد طلبات نشطة</p></div>';
+        if (window.lucide) lucide.createIcons();
         return;
     }
 
@@ -221,43 +259,37 @@ function renderTrackOrders() {
         }
     });
 
-    const listEl = DOM.trackOrderList;
-    const currentCards = Array.from(listEl.children);
-
-    const orderHTMLBlocks = activeOrders.map((order) => {
+    DOM.trackOrderList.innerHTML = activeOrders.map(order => {
         const normalized = String(order.status || '').toLowerCase();
-        const targetStep = statusMapping[normalized] ?? 0;
+        const targetStep = STATUS_FLOW[normalized] ?? 0;
         const isServed = normalized === 'served';
-
-        const startStep = previousStates[order.id] !== undefined ? previousStates[order.id] : -1;
-        const initialWidth = startStep >= 0 ? (startStep / 3) * 100 : 0;
+        const orderNumber = order.order_number || order.id;
+        const startStep = previousStates[orderNumber] !== undefined ? previousStates[orderNumber] : -1;
 
         const getStepStyle = (idx) => {
-            if (startStep === -1) return '';
-            if (idx < startStep || (idx === startStep && idx === 3))
+            if (idx < targetStep || (idx === targetStep && idx === 3))
                 return 'background: #10b981;';
-            if (idx === startStep)
+            if (idx === targetStep)
                 return 'background: var(--gradient-primary); box-shadow: 0 0 20px rgba(255, 140, 0, 0.6);';
             return '';
         };
 
         const getLabelClass = (idx) => {
-            if (idx < startStep || (idx === startStep && idx === 3)) return 'completed';
-            if (idx === startStep) return 'active';
+            if (idx < targetStep || (idx === targetStep && idx === 3)) return 'completed';
+            if (idx === targetStep) return 'active';
             return '';
         };
 
-        return {
-            id: order.id,
-            status: order.status,
-            html: `
+        const eta = !isServed ? getEstimatedTime(order.items) : '';
+
+        return `
             <div class="track-order-card ${isServed ? 'order-served' : ''}" 
-                 data-order-id="${order.id}" 
+                 data-order-id="${orderNumber}" 
                  data-last-status="${order.status}">
                 <div class="track-order-header">
                     <div>
-                        <div class="track-order-id">رقم الطلب #${order.id}</div>
-                        <div class="track-order-time">${formatTime(order.timestamp)}</div>
+                        <div class="track-order-id">رقم الطلب #${orderNumber}</div>
+                        <div class="track-order-time">${formatTime(order.created_at)}</div>
                     </div>
                     ${isServed ? `
                         <span class="track-status-badge completed"><i data-lucide="check-circle"></i> تم التقديم</span>
@@ -269,29 +301,24 @@ function renderTrackOrders() {
                     `}
                 </div>
 
-                ${(() => {
-                    const showTracker = !isServed || (isServed && startStep >= 0 && startStep < 3);
-                    return `
-                    <div class="status-tracker ${showTracker ? '' : 'hidden'}">
-                        <div class="status-steps">
-                            <div class="status-progress-line">
-                                <div class="track-progress-${order.id} status-progress-fill" 
-                                     style="width: ${initialWidth}%" 
-                                     data-current-step="${startStep}"></div>
-                            </div>
-                            
-                            ${['مستلم', 'قيد التحضير', 'جاهز', 'تم التقديم'].map((label, idx) => `
-                                <div class="track-step-${order.id}-${idx} status-step">
-                                    <div class="step-icon" style="${getStepStyle(idx)}">
-                                        <i data-lucide="${['file-text', 'chef-hat', 'utensils', 'check-circle'][idx]}"></i>
-                                    </div>
-                                    <span class="step-label ${getLabelClass(idx)}">${label}</span>
-                                </div>
-                            `).join('')}
+                <div class="status-tracker ${isServed && targetStep === 3 ? 'hidden' : ''}">
+                    <div class="status-steps">
+                        <div class="status-progress-line">
+                            <div class="track-progress-${orderNumber} status-progress-fill" 
+                                 style="width: ${(targetStep / 3) * 100}%" 
+                                 data-current-step="${targetStep}"></div>
                         </div>
+                        
+                        ${['مستلم', 'قيد التحضير', 'جاهز', 'تم التقديم'].map((label, idx) => `
+                            <div class="track-step-${orderNumber}-${idx} status-step">
+                                <div class="step-icon" style="${getStepStyle(idx)}">
+                                    <i data-lucide="${['file-text', 'chef-hat', 'utensils', 'check-circle'][idx]}"></i>
+                                </div>
+                                <span class="step-label ${getLabelClass(idx)}">${label}</span>
+                            </div>
+                        `).join('')}
                     </div>
-                    `;
-                })()}
+                </div>
 
                 ${isServed ? `
                     <div class="served-confirmation">
@@ -304,7 +331,7 @@ function renderTrackOrders() {
                         <div class="order-item-row">
                             <span class="order-item-name">
                                 <img src="${item.image}" alt="${item.name}" class="order-item-thumb">
-                                ${item.name} 
+                                ${escapeHTML(item.name)} 
                                 <span class="item-qty">×${item.qty}</span>
                             </span>
                             <span>${CONFIG.currency}${item.price * item.qty}</span>
@@ -317,52 +344,25 @@ function renderTrackOrders() {
                         <span class="track-total-label">الإجمالي</span>
                         <span class="track-total-value gradient-text">${CONFIG.currency}${order.total}</span>
                     </div>
-                    ${!isServed ? `
+                    ${eta ? `
                         <div class="track-eta">
                             <span class="track-eta-label">المقدر</span>
-                            <span class="track-eta-value">${CONFIG.estimatedTime}</span>
+                            <span class="track-eta-value">${eta}</span>
                         </div>
                     ` : ''}
                 </div>
             </div>
-            `
-        };
-    });
-
-    if (currentCards.length === orderHTMLBlocks.length && currentCards.length > 0) {
-        orderHTMLBlocks.forEach((data, idx) => {
-            const card = currentCards[idx];
-            if (card.getAttribute('data-order-id') !== String(data.id) ||
-                card.getAttribute('data-last-status') !== data.status) {
-                card.outerHTML = data.html;
-            }
-        });
-    } else {
-        listEl.innerHTML = orderHTMLBlocks.map(d => d.html).join('');
-    }
+        `;
+    }).join('');
 
     if (window.lucide) lucide.createIcons();
 
     requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-            activeOrders.forEach((order) => {
-                const normalized = String(order.status || '').toLowerCase();
-                const targetStep = statusMapping[normalized] ?? 0;
-                const progressBar = document.querySelector(`.track-progress-${order.id}`);
-
-                if (!progressBar) return;
-
-                const currentStep = parseInt(progressBar.getAttribute('data-current-step'));
-                let animationMode = false;
-
-                if (!DOM.trackOrderModal.classList.contains('visible')) {
-                    animationMode = 'full';
-                } else if (currentStep < targetStep) {
-                    animationMode = 'delta';
-                }
-
-                animateTrackOrderStatus(order.id, targetStep, animationMode);
-            });
+        activeOrders.forEach((order) => {
+            const orderNumber = order.order_number || order.id;
+            const normalized = String(order.status || '').toLowerCase();
+            const targetStep = STATUS_FLOW[normalized] ?? 0;
+            animateTrackOrderStatus(orderNumber, targetStep, 'full');
         });
     });
 }
@@ -414,76 +414,55 @@ function animateTrackOrderStatus(orderId, targetStep, mode = 'full') {
         }
     };
 
-    const currentStep = parseInt(progressBar.getAttribute('data-current-step'));
-
-    if (!mode) {
-        for (let i = 0; i <= 3; i++) {
-            if (i < targetStep) {
-                setStepState(i, 'completed');
-            } else if (i === targetStep) {
-                setStepState(i, i === 3 ? 'completed' : 'active');
-            } else {
-                setStepState(i, 'disabled');
-            }
-        }
-        progressBar.style.width = `${(targetStep / 3) * 100}%`;
-        progressBar.setAttribute('data-current-step', targetStep);
-        return;
-    }
-
     if (mode === 'full') {
         for (let i = 0; i <= 3; i++) setStepState(i, 'disabled');
         progressBar.style.width = '0%';
         progressBar.setAttribute('data-current-step', -1);
         animateSteps(0, targetStep);
     } else if (mode === 'delta') {
+        const currentStep = parseInt(progressBar.getAttribute('data-current-step'));
         const startFrom = Math.max(0, currentStep + 1);
-        if (startFrom <= targetStep) {
-            animateSteps(startFrom, targetStep);
+        if (startFrom <= targetStep) animateSteps(startFrom, targetStep);
+    } else {
+        for (let i = 0; i <= 3; i++) {
+            if (i < targetStep) setStepState(i, 'completed');
+            else if (i === targetStep) setStepState(i, i === 3 ? 'completed' : 'active');
+            else setStepState(i, 'disabled');
         }
+        progressBar.style.width = `${(targetStep / 3) * 100}%`;
+        progressBar.setAttribute('data-current-step', targetStep);
     }
 
     function animateSteps(start, end) {
         const stepDelay = 600;
-        let animatedCount = 0;
-
+        let count = 0;
         for (let step = start; step <= end; step++) {
-            (function (s, index) {
-                const delay = index * stepDelay;
+            ((s, idx) => {
                 setTimeout(() => {
-                    if (s > 0) {
-                        setStepState(s - 1, 'completed');
-                    }
-
+                    if (s > 0) setStepState(s - 1, 'completed');
                     if (s === 3) {
                         setStepState(s, 'completed');
-                        setTimeout(() => {
-                            const tracker = progressBar.closest('.status-tracker');
-                            if (tracker) {
-                                tracker.style.opacity = '0';
-                                tracker.style.transition = 'opacity 0.6s ease';
-                                setTimeout(() => tracker.classList.add('hidden'), 600);
-                            }
-                        }, 2000);
                     } else {
                         setStepState(s, 'active');
                     }
-
-                    const progressWidth = (s / 3) * 100;
-                    progressBar.style.width = `${progressWidth}%`;
+                    progressBar.style.width = `${(s / 3) * 100}%`;
                     progressBar.setAttribute('data-current-step', s);
-                }, delay);
-            })(step, animatedCount);
-            animatedCount++;
+                }, idx * stepDelay);
+            })(step, count);
+            count++;
         }
     }
 }
 
-// Realtime subscription for customer's specific order
+const activeOrderChannels = {};
+
 function subscribeToOrderUpdates(orderNumber) {
     if (typeof supabaseClient === 'undefined') return;
 
     const channelName = `cust-order-${orderNumber}`;
+    if (activeOrderChannels[channelName]) {
+        supabaseClient.removeChannel(activeOrderChannels[channelName]);
+    }
 
     const channel = supabaseClient
         .channel(channelName)
@@ -493,18 +472,57 @@ function subscribeToOrderUpdates(orderNumber) {
             table: 'orders',
             filter: `order_number=eq.${orderNumber}`
         }, (payload) => {
-            updateOrderStatus(orderNumber, payload.new.status);
-
-            const statusEmojis = { 'preparing': '👨‍🍳', 'ready': '🍽️', 'served': '✅' };
-            const emoji = statusEmojis[payload.new.status] || '🔔';
-            showToast(`${emoji} حالة الطلب #${orderNumber}: ${payload.new.status}`);
-
-            if (payload.new.status === 'served') {
-                setTimeout(() => showRatingModal(orderNumber), 5000);
-            }
+            const newStatus = payload.new.status;
+            const createdAt = payload.new.created_at;
+            updateOrderStatus(orderNumber, newStatus, createdAt);
         })
         .subscribe((status) => {
+            if (status === 'SUBSCRIBED') {
+                activeOrderChannels[channelName] = channel;
+            }
         });
 
     return channel;
+}
+
+function unsubscribeFromOrderUpdates(orderNumber) {
+    const channelName = `cust-order-${orderNumber}`;
+    if (activeOrderChannels[channelName]) {
+        supabaseClient.removeChannel(activeOrderChannels[channelName]);
+        delete activeOrderChannels[channelName];
+    }
+}
+
+function cleanupOldSubscriptions() {
+    state.orders.forEach(order => {
+        if (order.status === 'served' || order.status === 'cancelled') {
+            unsubscribeFromOrderUpdates(order.order_number || order.id);
+        }
+    });
+}
+
+let trackTimeInterval = null;
+
+function startTrackTimeUpdates() {
+    if (trackTimeInterval) clearInterval(trackTimeInterval);
+    trackTimeInterval = setInterval(() => {
+        if (DOM.trackOrderModal && !DOM.trackOrderModal.classList.contains('hidden')) {
+            document.querySelectorAll('.track-order-card .track-order-time').forEach(el => {
+                const card = el.closest('.track-order-card');
+                if (!card) return;
+                const orderId = card.dataset.orderId;
+                const order = state.orders.find(o => String(o.order_number) === orderId || String(o.id) === orderId);
+                if (order && order.created_at) {
+                    el.textContent = formatTime(order.created_at);
+                }
+            });
+        }
+    }, 30000);
+}
+
+function stopTrackTimeUpdates() {
+    if (trackTimeInterval) {
+        clearInterval(trackTimeInterval);
+        trackTimeInterval = null;
+    }
 }

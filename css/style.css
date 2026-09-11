@@ -3512,6 +3512,10 @@ textarea::placeholder {
     background: var(--color-error);
 }
 
+.toast.toast-info {
+    background: #3b82f6;
+}
+
 .toast.toast-out {
     animation: toastOut var(--transition-base) forwards;
 }
@@ -5373,6 +5377,14 @@ body.welcome-active {
 .rating-item-row.rated {
     border-color: rgba(255, 215, 0, 0.4);
     background: rgba(255, 215, 0, 0.03);
+}
+
+.already-rated-label {
+    display: inline-block;
+    color: #10b981;
+    font-size: 12px;
+    font-weight: 600;
+    margin-top: 6px;
 }
 
 .rating-item-thumb {

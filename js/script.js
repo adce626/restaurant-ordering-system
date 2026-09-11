@@ -12,10 +12,7 @@ const TIMINGS = {
     TOAST_DURATION: 2500,
     ANIMATION_DELAY: 80,
     CART_TRANSITION: 200,
-    TABLE_SELECT_DELAY: 500,
-    ORDER_STATUS_PREPARING: 2000,
-    ORDER_STATUS_READY: 5000,
-    ORDER_STATUS_SERVED: 10000
+    TABLE_SELECT_DELAY: 500
 };
 
 const Z_INDEX = {
@@ -32,12 +29,7 @@ const CONFIG = {
     vatRate: 0.05,
     currency: 'د.ع ',
     currencySymbol: 'د.ع',
-    estimatedTime: '15-20 دقيقة',
-    orderStatusDelay: {
-        preparing: TIMINGS.ORDER_STATUS_PREPARING,
-        ready: TIMINGS.ORDER_STATUS_READY,
-        served: TIMINGS.ORDER_STATUS_SERVED
-    },
+    estimatedTime: 'حسب الطلب',
     toastDuration: TIMINGS.TOAST_DURATION,
     animationDelay: TIMINGS.ANIMATION_DELAY
 };
@@ -149,17 +141,25 @@ async function init() {
     initSpecialItems();
     syncActiveOrders();
 
+    if (typeof NotificationSystem !== 'undefined') {
+        NotificationSystem.init();
+        NotificationSystem.requestBrowserNotificationPermission();
+    }
+    if (typeof startTrackTimeUpdates === 'function') startTrackTimeUpdates();
+
     if (window.lucide) lucide.createIcons();
 }
 
 function syncActiveOrders() {
-    if (typeof SUPABASE_URL === 'undefined' || SUPABASE_URL === 'YOUR_SUPABASE_URL') return;
+    if (typeof supabaseClient === 'undefined') return;
 
     state.orders.forEach(order => {
-        if (order.status !== 'served') {
-            subscribeToOrderUpdates(order.id);
+        if (order.status !== 'served' && order.status !== 'cancelled') {
+            subscribeToOrderUpdates(order.order_number || order.id);
         }
     });
+
+    if (typeof cleanupOldSubscriptions === 'function') cleanupOldSubscriptions();
 }
 
 async function fetchMenuItems() {
@@ -588,24 +588,36 @@ function openItemModal(id) {
     if (DOM.itemModalRatingCount) DOM.itemModalRatingCount.textContent = ratingData ? `(${ratingData.count} تقييم)` : '(0 تقييم)';
 
     if (DOM.itemReviewsList && DOM.noReviews) {
-        if (ratingData && ratingData.reviews.length > 0) {
-            DOM.noReviews.classList.add('hidden');
-            DOM.itemReviewsList.innerHTML = ratingData.reviews.slice(0, 10).map(review => `
-                <div class="review-card">
-                    <div class="review-header">
-                        <span class="review-stars">
-                            ${'<i data-lucide="star" class="icon-star-filled"></i>'.repeat(review.stars)}
-                            ${'<i data-lucide="star"></i>'.repeat(5 - review.stars)}
-                        </span>
-                        ${review.date ? `<span class="review-date">${formatReviewDate(review.date)}</span>` : ''}
+        const loadReviews = async () => {
+            const ratingData = state.itemRatingsData[item.id];
+            let reviews = ratingData ? ratingData.reviews : [];
+
+            if (reviews.length === 0 && typeof fetchItemReviews === 'function') {
+                reviews = await fetchItemReviews(item.id);
+            }
+
+            const textReviews = reviews.filter(r => r.feedback && r.feedback.trim());
+
+            if (textReviews.length > 0) {
+                DOM.noReviews.classList.add('hidden');
+                DOM.itemReviewsList.innerHTML = textReviews.slice(0, 10).map(review => `
+                    <div class="review-card">
+                        <div class="review-header">
+                            <span class="review-stars">
+                                ${'<i data-lucide="star" class="icon-star-filled"></i>'.repeat(review.stars)}
+                                ${'<i data-lucide="star"></i>'.repeat(5 - review.stars)}
+                            </span>
+                            ${review.date ? `<span class="review-date">${formatReviewDate(review.date)}</span>` : ''}
+                        </div>
+                        <p class="review-text">${escapeHTML(review.feedback)}</p>
                     </div>
-                    ${review.feedback ? `<p class="review-text">${escapeHTML(review.feedback)}</p>` : ''}
-                </div>
-            `).join('');
-        } else {
-            DOM.noReviews.classList.remove('hidden');
-            DOM.itemReviewsList.innerHTML = '';
-        }
+                `).join('');
+            } else {
+                DOM.noReviews.classList.remove('hidden');
+                DOM.itemReviewsList.innerHTML = '';
+            }
+        };
+        loadReviews();
     }
 
     const minusBtn = document.getElementById('itemQtyMinus');
@@ -865,7 +877,7 @@ function saveToStorage() {
     try {
         localStorage.setItem(`rannaghor_table_${state.currentTable}`, JSON.stringify(data));
     } catch (e) {
-        showToast('Unable to save data. Please check your browser settings.', 'warning');
+        showToast('لا يمكن حفظ البيانات. تحقق من إعدادات المتصفح.', 'warning');
     }
 }
 

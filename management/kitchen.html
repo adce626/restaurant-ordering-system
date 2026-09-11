@@ -17,6 +17,14 @@
 </head>
 
 <body class="kitchen-body">
+    <!-- شريط حالة الاتصال -->
+    <div id="connectionStatus" class="connection-bar hidden">
+        <div class="connection-bar-content">
+            <span class="connection-dot"></span>
+            <span id="connectionText">الاتصال منقطع - جاري إعادة المحاولة</span>
+        </div>
+    </div>
+
     <nav class="kitchen-nav">
         <div class="kitchen-nav-container">
             <div class="nav-brand">
@@ -27,8 +35,14 @@
                     <span class="brand-name">راناغور</span>
                     <div class="brand-sub-row">
                         <span class="brand-tagline">لوحة المطبخ</span>
+                        <span id="unreadBadge" class="unread-badge hidden">0</span>
                     </div>
                 </div>
+            </div>
+
+            <div class="nav-actions">
+                <button id="soundToggle" class="btn-icon" title="تفعيل/إيقاف الصوت">🔊</button>
+                <button id="manualRefresh" class="btn-icon" title="تحديث يدوي"><i data-lucide="refresh-cw"></i></button>
             </div>
 
             <div class="nav-search">
@@ -99,6 +113,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="../js/supabase-config.js"></script>
+    <script src="../js/notifications.js"></script>
     <script src="../js/kitchen.js"></script>
 </body>
 

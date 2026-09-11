@@ -1,85 +1,89 @@
 /**
  * لوحة المطبخ - راناغور
- * تتبع الطلبات بالوقت الفعلي، تحديث الحالة، البحث، واجهة الموبايل
+ * Realtime subscriptions, connection status, notifications, status validation
  */
 
-// الحالة
 let orders = [];
 let waiterCalls = [];
 let searchQuery = '';
 let activeMobileColumn = 'received';
+let unreadNewOrders = 0;
+let realtimeChannel = null;
+let isConnected = true;
+let lastFetchTime = 0;
 
-// عناصر DOM
-const DOM = {
-    lists: {
-        'received': document.getElementById('list-received'),
-        'preparing': document.getElementById('list-preparing'),
-        'ready': document.getElementById('list-ready'),
-        'served': document.getElementById('list-served')
-    },
-    counts: {
-        'received': document.getElementById('count-received'),
-        'preparing': document.getElementById('count-preparing'),
-        'ready': document.getElementById('count-ready'),
-        'served': document.getElementById('count-served')
-    },
-    mobileCounts: {
-        'received': document.getElementById('mobile-count-received'),
-        'preparing': document.getElementById('mobile-count-preparing'),
-        'ready': document.getElementById('mobile-count-ready'),
-        'served': document.getElementById('mobile-count-served')
-    },
-    notificationSound: document.getElementById('orderSound'),
-    orderSearch: document.getElementById('orderSearch'),
-    clearSearch: document.getElementById('clearSearch'),
-    mobileTabs: document.querySelectorAll('.mobile-tab'),
-    columns: document.querySelectorAll('.order-column'),
-    serviceAlerts: document.getElementById('serviceAlerts'),
-    manualRefresh: document.getElementById('manualRefresh')
-};
-
-// تسميات الحالة بالعربية
 const STATUS_LABELS = {
     'received': 'مستلم',
     'preparing': 'قيد التحضير',
     'ready': 'جاهز',
-    'served': 'تم التقديم'
+    'served': 'تم التقديم',
+    'cancelled': 'ملغي'
 };
 
-/**
- * تهيئة اللوحة
- */
+const VALID_TRANSITIONS = {
+    'received': ['preparing', 'cancelled'],
+    'preparing': ['ready', 'cancelled'],
+    'ready': ['served'],
+    'served': [],
+    'cancelled': []
+};
+
+const DOM = {};
+
+function cacheDOMElements() {
+    DOM.lists = {
+        'received': document.getElementById('list-received'),
+        'preparing': document.getElementById('list-preparing'),
+        'ready': document.getElementById('list-ready'),
+        'served': document.getElementById('list-served')
+    };
+    DOM.counts = {
+        'received': document.getElementById('count-received'),
+        'preparing': document.getElementById('count-preparing'),
+        'ready': document.getElementById('count-ready'),
+        'served': document.getElementById('count-served')
+    };
+    DOM.mobileCounts = {
+        'received': document.getElementById('mobile-count-received'),
+        'preparing': document.getElementById('mobile-count-preparing'),
+        'ready': document.getElementById('mobile-count-ready'),
+        'served': document.getElementById('mobile-count-served')
+    };
+    DOM.notificationSound = document.getElementById('orderSound');
+    DOM.orderSearch = document.getElementById('orderSearch');
+    DOM.clearSearch = document.getElementById('clearSearch');
+    DOM.mobileTabs = document.querySelectorAll('.mobile-tab');
+    DOM.columns = document.querySelectorAll('.order-column');
+    DOM.serviceAlerts = document.getElementById('serviceAlerts');
+    DOM.manualRefresh = document.getElementById('manualRefresh');
+    DOM.connectionStatus = document.getElementById('connectionStatus');
+    DOM.connectionText = document.getElementById('connectionText');
+    DOM.unreadBadge = document.getElementById('unreadBadge');
+    DOM.soundToggle = document.getElementById('soundToggle');
+}
+
 async function init() {
+    cacheDOMElements();
     setupEventListeners();
+    NotificationSystem.init();
+
     await Promise.all([
         fetchActiveOrders(),
         fetchWaiterCalls()
     ]);
+
     setupRealtime();
-
-    // حلقة المزامنة في الخلفية
-    setInterval(async () => {
-        await Promise.all([
-            fetchActiveOrders(),
-            fetchWaiterCalls()
-        ]);
-        renderDashboard();
-    }, 2000);
-
+    startAutoTimeUpdate();
     renderDashboard();
+
     if (window.lucide) lucide.createIcons();
 }
 
-/**
- * إعداد مستمعي الأحداث
- */
 function setupEventListeners() {
     if (DOM.orderSearch) {
         DOM.orderSearch.addEventListener('input', (e) => {
             searchQuery = e.target.value.toLowerCase();
-            if (DOM.clearSearch) {
-                DOM.clearSearch.classList.toggle('hidden', !searchQuery);
-            }
+            if (DOM.clearSearch) DOM.clearSearch.classList.toggle('hidden', !searchQuery);
             renderDashboard();
         });
     }
@@ -93,61 +97,83 @@ function setupEventListeners() {
         });
     }
 
-    DOM.mobileTabs.forEach(tab => {
-        tab.addEventListener('click', () => {
-            const columnId = tab.dataset.column;
-            switchMobileColumn(columnId);
+    if (DOM.mobileTabs) {
+        DOM.mobileTabs.forEach(tab => {
+            tab.addEventListener('click', () => switchMobileColumn(tab.dataset.column));
         });
-    });
+    }
 
     if (DOM.manualRefresh) {
         DOM.manualRefresh.addEventListener('click', () => {
             DOM.manualRefresh.classList.add('refreshing');
-            Promise.all([
-                fetchActiveOrders(),
-                fetchWaiterCalls()
-            ]).finally(() => {
+            fullSync().finally(() => {
                 setTimeout(() => DOM.manualRefresh.classList.remove('refreshing'), 500);
             });
         });
     }
 
+    if (DOM.soundToggle) {
+        DOM.soundToggle.addEventListener('click', () => {
+            const enabled = !NotificationSystem.isAudioEnabled();
+            NotificationSystem.toggleAudio(enabled);
+            DOM.soundToggle.textContent = enabled ? '🔊' : '🔇';
+            DOM.soundToggle.title = enabled ? 'إيقاف الصوت' : 'تشغيل الصوت';
+        });
+    }
+
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
-            Promise.all([
-                fetchActiveOrders(),
-                fetchWaiterCalls()
-            ]);
+            fullSync();
             setupRealtime();
         }
     });
 
     window.addEventListener('focus', () => {
         if (document.visibilityState === 'visible') {
-            fetchActiveOrders();
-            fetchWaiterCalls();
+            fullSync();
         }
     });
+
+    window.addEventListener('online', () => {
+        setConnectionStatus(true);
+        fullSync();
+    });
+
+    window.addEventListener('offline', () => {
+        setConnectionStatus(false);
+    });
+
+    document.addEventListener('click', () => {
+        if (NotificationSystem.isAudioEnabled()) {
+            const audio = new Audio();
+            audio.volume = 0;
+            audio.play().then(() => audio.pause()).catch(() => {});
+        }
+    }, { once: true });
 }
 
-/**
- * تبديل عمود الموبايل
- */
+async function fullSync() {
+    await Promise.all([fetchActiveOrders(), fetchWaiterCalls()]);
+    setupRealtime();
+}
+
+function setConnectionStatus(connected) {
+    isConnected = connected;
+    if (DOM.connectionStatus) {
+        DOM.connectionStatus.classList.toggle('hidden', connected);
+    }
+}
+
 function switchMobileColumn(columnId) {
     activeMobileColumn = columnId;
-
-    DOM.mobileTabs.forEach(tab => {
-        tab.classList.toggle('active', tab.dataset.column === columnId);
-    });
-
-    DOM.columns.forEach(col => {
-        col.classList.toggle('active', col.id === `column-${columnId}`);
-    });
+    if (DOM.mobileTabs) {
+        DOM.mobileTabs.forEach(tab => tab.classList.toggle('active', tab.dataset.column === columnId));
+    }
+    if (DOM.columns) {
+        DOM.columns.forEach(col => col.classList.toggle('active', col.id === `column-${columnId}`));
+    }
 }
 
-/**
- * جلب الطلبات النشطة
- */
 async function fetchActiveOrders() {
     try {
         const { data: activeData, error: activeError } = await supabaseClient
@@ -179,9 +205,14 @@ async function fetchActiveOrders() {
         });
 
         orders = uniqueOrders;
+        lastFetchTime = Date.now();
+        setConnectionStatus(true);
         renderDashboard();
     } catch (err) {
         console.error('خطأ في جلب الطلبات:', err.message);
+        if (err.message?.includes('Failed to fetch') || err.message?.includes('NetworkError')) {
+            setConnectionStatus(false);
+        }
     }
 }
 
@@ -201,49 +232,66 @@ async function fetchWaiterCalls() {
     }
 }
 
-/**
- * إعداد الاتصال بالوقت الفعلي
- */
-let pollingInterval = null;
-
 function setupRealtime() {
-    supabaseClient.removeAllChannels();
+    if (realtimeChannel) {
+        supabaseClient.removeChannel(realtimeChannel);
+    }
 
-    const ordersChannel = supabaseClient
-        .channel('kitchen-orders')
+    realtimeChannel = supabaseClient
+        .channel('kitchen-realtime')
         .on('postgres_changes', {
             event: '*',
             schema: 'public',
             table: 'orders'
-        }, (payload) => {
-            handleOrderUpdate(payload);
-        })
-        .subscribe((status) => {});
-
-    const waiterChannel = supabaseClient
-        .channel('waiter-calls')
+        }, (payload) => handleOrderUpdate(payload))
         .on('postgres_changes', {
             event: '*',
             schema: 'public',
             table: 'waiter_calls'
-        }, (payload) => {
-            handleWaiterUpdate(payload);
-        })
-        .subscribe((status) => {});
+        }, (payload) => handleWaiterUpdate(payload))
+        .subscribe((status) => {
+            if (status === 'SUBSCRIBED') {
+                setConnectionStatus(true);
+            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                setConnectionStatus(false);
+                setTimeout(() => setupRealtime(), 5000);
+            }
+        });
 }
 
-function startPollingFallback() {}
+function handleOrderUpdate(payload) {
+    const { eventType, new: newRecord, old: oldRecord } = payload;
 
-/**
- * معالجة تحديثات النادل
- */
+    if (eventType === 'INSERT') {
+        const existing = orders.find(o => o.id === newRecord.id);
+        if (!existing) {
+            orders.unshift(newRecord);
+            unreadNewOrders++;
+            updateUnreadBadge();
+            NotificationSystem.showNewOrderNotification(newRecord.order_number, newRecord.table_number);
+        }
+    } else if (eventType === 'UPDATE') {
+        const index = orders.findIndex(o => o.id === newRecord.id);
+        if (index !== -1) {
+            orders[index] = newRecord;
+            NotificationSystem.showStatusUpdateNotification(newRecord.order_number, newRecord.status);
+        } else {
+            orders.unshift(newRecord);
+        }
+    } else if (eventType === 'DELETE') {
+        orders = orders.filter(o => o.id !== oldRecord.id);
+    }
+
+    renderDashboard();
+}
+
 function handleWaiterUpdate(payload) {
     const { eventType, new: newRecord, old: oldRecord } = payload;
 
     if (eventType === 'INSERT') {
         if (newRecord.status === 'pending') {
             waiterCalls.push(newRecord);
-            playNotification();
+            NotificationSystem.showWaiterCallNotification(newRecord.table_number);
         }
     } else if (eventType === 'UPDATE') {
         if (newRecord.status === 'resolved') {
@@ -259,9 +307,18 @@ function handleWaiterUpdate(payload) {
     renderServiceAlerts();
 }
 
-/**
- * عرض تنبيهات الخدمة
- */
+function updateUnreadBadge() {
+    if (DOM.unreadBadge) {
+        DOM.unreadBadge.textContent = unreadNewOrders;
+        DOM.unreadBadge.classList.toggle('hidden', unreadNewOrders === 0);
+    }
+}
+
+function clearUnreadBadge() {
+    unreadNewOrders = 0;
+    if (DOM.unreadBadge) DOM.unreadBadge.classList.add('hidden');
+}
+
 function renderServiceAlerts() {
     if (!DOM.serviceAlerts) return;
 
@@ -283,9 +340,6 @@ function renderServiceAlerts() {
     if (window.lucide) lucide.createIcons();
 }
 
-/**
- * حل تنبيه الخدمة
- */
 async function resolveServiceAlert(id) {
     try {
         waiterCalls = waiterCalls.filter(c => c.id !== id);
@@ -303,31 +357,6 @@ async function resolveServiceAlert(id) {
     }
 }
 
-/**
- * معالجة تحديثات الطلبات
- */
-function handleOrderUpdate(payload) {
-    const { eventType, new: newRecord, old: oldRecord } = payload;
-
-    if (eventType === 'INSERT') {
-        if (!orders.find(o => o.id === newRecord.id)) {
-            orders.unshift(newRecord);
-            playNotification();
-        }
-    } else if (eventType === 'UPDATE') {
-        const index = orders.findIndex(o => o.id === newRecord.id);
-        if (index !== -1) orders[index] = newRecord;
-        else orders.unshift(newRecord);
-    } else if (eventType === 'DELETE') {
-        orders = orders.filter(o => o.id !== oldRecord.id);
-    }
-
-    renderDashboard();
-}
-
-/**
- * عرض لوحة التحكم
- */
 function renderDashboard() {
     let filteredOrders = orders;
     if (searchQuery) {
@@ -339,7 +368,7 @@ function renderDashboard() {
                 `table ${tableNum}`.toLowerCase().includes(searchQuery) ||
                 `t${tableNum}`.toLowerCase().includes(searchQuery);
 
-            const orderMatch = orderNum.includes(searchQuery);
+            const orderMatch = orderNum.toLowerCase().includes(searchQuery);
 
             let foodMatch = false;
             try {
@@ -349,9 +378,7 @@ function renderDashboard() {
                         (item.name && item.name.toLowerCase().includes(searchQuery))
                     );
                 }
-            } catch (e) {
-                console.error("خطأ في تحليل الأطباق:", e);
-            }
+            } catch (e) {}
 
             return tableMatch || orderMatch || foodMatch;
         });
@@ -383,6 +410,7 @@ function renderDashboard() {
             } else {
                 newOrders.forEach((order, idx) => {
                     const card = listEl.children[idx];
+                    if (!card) return;
                     const timeInfo = getTimeInfo(order.created_at);
                     const timeEl = card.querySelector('.time-elapsed');
                     if (timeEl) {
@@ -400,39 +428,41 @@ function renderDashboard() {
     if (window.lucide) lucide.createIcons();
 }
 
-/**
- * مسار الألوان
- */
 function fixImagePath(path) {
     if (!path) return '';
-    if (path.startsWith('assets/')) {
-        return '../' + path;
-    }
+    if (path.startsWith('assets/')) return '../' + path;
     return path;
 }
 
-/**
- * إنشاء بطاقة طلب
- */
 function createOrderCard(order) {
     const timeInfo = getTimeInfo(order.created_at);
     const items = typeof order.items === 'string' ? JSON.parse(order.items) : order.items;
 
     let actionBtn = '';
-    if (order.status === 'received') {
-        actionBtn = `<button class="btn-kitchen btn-next" onclick="updateStatus('${order.id}', 'preparing')">بدء التحضير</button>`;
-    } else if (order.status === 'preparing') {
-        actionBtn = `<button class="btn-kitchen btn-finish" onclick="updateStatus('${order.id}', 'ready')">جاهز</button>`;
-    } else if (order.status === 'ready') {
-        actionBtn = `<button class="btn-kitchen btn-serve" onclick="updateStatus('${order.id}', 'served')">تقديم</button>`;
-    } else {
+    const validNext = VALID_TRANSITIONS[order.status] || [];
+
+    if (validNext.includes('preparing')) {
+        actionBtn = `<button class="btn-kitchen btn-next" onclick="updateStatus(${order.id}, 'preparing')">بدء التحضير</button>`;
+    } else if (validNext.includes('ready')) {
+        actionBtn = `<button class="btn-kitchen btn-finish" onclick="updateStatus(${order.id}, 'ready')">جاهز</button>`;
+    } else if (validNext.includes('served')) {
+        actionBtn = `<button class="btn-kitchen btn-serve" onclick="updateStatus(${order.id}, 'served')">تقديم</button>`;
+    } else if (order.status === 'served') {
         actionBtn = `<span class="served-badge">تم التقديم <i data-lucide="check-circle"></i></span>`;
+    } else if (order.status === 'cancelled') {
+        actionBtn = `<span class="served-badge cancelled">ملغي</span>`;
+    }
+
+    const statusUpdates = [];
+    if (order.status_updated_at && order.status_updated_at !== order.created_at) {
+        const timeSinceStatus = getTimeInfo(order.status_updated_at);
+        statusUpdates.push(`<span class="status-since">آخر تحديث: ${timeSinceStatus.label}</span>`);
     }
 
     return `
         <article class="kitchen-card ${timeInfo.class}" data-order-id="${order.id}">
             <div class="card-header">
-                <span class="order-id">#${order.order_number}</span>
+                <span class="order-id">#${order.order_number || order.id}</span>
                 <span class="table-badge">الطاولة ${order.table_number}</span>
             </div>
             <div class="card-items">
@@ -446,11 +476,14 @@ function createOrderCard(order) {
                     </div>
                 `).join('')}
             </div>
-            ${order.instructions ? `<div class="card-instructions">"${order.instructions}"</div>` : ''}
+            ${order.instructions ? `<div class="card-instructions">"${escapeHTML(order.instructions)}"</div>` : ''}
             <div class="card-footer">
-                <span class="time-elapsed ${timeInfo.textClass}">
-                    <span class="time-icon"><i data-lucide="clock"></i></span> ${timeInfo.label}
-                </span>
+                <div class="time-section">
+                    <span class="time-elapsed ${timeInfo.textClass}">
+                        <span class="time-icon"><i data-lucide="clock"></i></span> ${timeInfo.label}
+                    </span>
+                    ${statusUpdates.join('')}
+                </div>
                 <div class="card-actions">
                     ${actionBtn}
                 </div>
@@ -459,10 +492,16 @@ function createOrderCard(order) {
     `;
 }
 
-/**
- * معلومات الوقت
- */
+function escapeHTML(str) {
+    if (!str) return '';
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+}
+
 function getTimeInfo(timestamp) {
+    if (!timestamp) return { label: 'غير معروف', textClass: '', class: '' };
+
     const diffMs = new Date() - new Date(timestamp);
     const mins = Math.floor(diffMs / 60000);
     const hours = Math.floor(mins / 60);
@@ -486,33 +525,63 @@ function getTimeInfo(timestamp) {
     return { label, textClass, class: '' };
 }
 
-/**
- * تحديث حالة الطلب
- */
 async function updateStatus(id, newStatus) {
-    try {
-        const o = orders.find(o => o.id === id);
-        if (o) o.status = newStatus;
-        renderDashboard();
+    const order = orders.find(o => o.id === id);
+    if (!order) return;
 
+    const validNext = VALID_TRANSITIONS[order.status] || [];
+    if (!validNext.includes(newStatus)) {
+        console.warn(`لا يمكن الانتقال من ${order.status} إلى ${newStatus}`);
+        return;
+    }
+
+    const prevStatus = order.status;
+    order.status = newStatus;
+    order.status_updated_at = new Date().toISOString();
+    renderDashboard();
+
+    try {
         const { error } = await supabaseClient
             .from('orders')
-            .update({ status: newStatus })
+            .update({
+                status: newStatus,
+                status_updated_at: new Date().toISOString()
+            })
             .eq('id', id);
 
         if (error) throw error;
     } catch (err) {
         console.error('فشل التحديث:', err);
-        await fetchActiveOrders();
+        order.status = prevStatus;
+        delete order.status_updated_at;
+        renderDashboard();
     }
 }
 
-function playNotification() {
-    if (DOM.notificationSound) {
-        DOM.notificationSound.play().catch(() => {});
-    }
+let autoTimeInterval = null;
+
+function startAutoTimeUpdate() {
+    if (autoTimeInterval) clearInterval(autoTimeInterval);
+    autoTimeInterval = setInterval(() => {
+        document.querySelectorAll('.time-elapsed').forEach(el => {
+            const card = el.closest('.kitchen-card');
+            if (!card) return;
+            const orderId = card.dataset.orderId;
+            const order = orders.find(o => String(o.id) === String(orderId));
+            if (order && order.created_at) {
+                const timeInfo = getTimeInfo(order.created_at);
+                const newTimeHtml = `<span class="time-icon"><i data-lucide="clock"></i></span> ${timeInfo.label}`;
+                if (el.innerHTML !== newTimeHtml) {
+                    el.innerHTML = newTimeHtml;
+                    el.className = `time-elapsed ${timeInfo.textClass}`;
+                }
+            }
+        });
+    }, 60000);
 }
 
 window.updateStatus = updateStatus;
+window.resolveServiceAlert = resolveServiceAlert;
+window.clearUnreadBadge = clearUnreadBadge;
 
 document.addEventListener('DOMContentLoaded', init);
