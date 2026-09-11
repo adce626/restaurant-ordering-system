@@ -1,211 +1,162 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="description"
-        content="Rannaghor - Authentic Bangladeshi Cuisine. Order delicious food directly from your table.">
+        content="راناغور - مطعم عراقي أصيل. اطلب طعامك مباشرة من طاولتك.">
     <meta name="theme-color" content="#1a0a00">
-    <title>Rannaghor - Authentic Bangladeshi Cuisine</title>
+    <title>راناغور - مطعم عراقي أصيل</title>
 
-    <!-- Preconnect for faster font loading -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800&family=Poppins:wght@300;400;500;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800&family=Poppins:wght@300;400;500;600;700&family=Noto+Kufi+Arabic:wght@300;400;500;600;700;800&display=swap"
         rel="stylesheet">
 
-    <!-- Favicon -->
     <link rel="icon" type="image/png" href="assets/images/logo.png">
 
-    <!-- Styles -->
     <link rel="stylesheet" href="css/style.css">
 
-
-
-    <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
 </head>
 
 <body>
 
-    <!-- Redirecting handled in script.js if no table selected -->
     <div id="welcomeScreen" class="hidden"></div>
 
-
-    <!-- ==================== -->
-    <!-- NAVIGATION -->
-    <!-- ==================== -->
-    <nav class="navbar" id="navbar" role="navigation" aria-label="Main navigation">
+    <!-- شريط التنقل -->
+    <nav class="navbar" id="navbar" role="navigation" aria-label="التنقل الرئيسي">
         <div class="navbar-container">
-            <!-- Logo -->
             <a href="#" class="navbar-brand">
                 <div class="brand-logo">
-                    <img src="assets/images/logo.png" alt="Rannaghor Logo">
+                    <img src="assets/images/logo.png" alt="شعار راناغور">
                 </div>
                 <div class="brand-text">
-                    <span class="brand-name">Rannaghor</span>
+                    <span class="brand-name">راناغور</span>
                 </div>
             </a>
 
-
-            <!-- Action Buttons -->
             <div class="navbar-actions">
-                <!-- My Orders -->
                 <button id="viewOrdersBtn" class="btn btn-outline btn-navbar-action">
                     <span class="btn-icon"><i data-lucide="clipboard-list"></i></span>
-                    <span class="btn-text">My Orders</span>
+                    <span class="btn-text">طلباتي</span>
                     <span id="activeOrdersBadge" class="order-badge hidden">0</span>
                 </button>
 
-                <!-- Call Waiter (Desktop) -->
                 <button id="callWaiterBtn" class="btn btn-outline btn-waiter">
                     <span class="btn-icon"><i data-lucide="bell"></i></span>
-                    <span class="btn-text">Call Waiter</span>
+                    <span class="btn-text">استدعاء نادل</span>
                 </button>
 
-                <!-- Cart Button -->
-                <button id="cartBtn" class="btn btn-outline btn-navbar-action btn-cart" aria-label="View cart">
+                <button id="cartBtn" class="btn btn-outline btn-navbar-action btn-cart" aria-label="عرض السلة">
                     <span class="btn-icon">
                         <svg class="cart-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <path
                                 d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
                         </svg>
                     </span>
-                    <span class="btn-text">Cart</span>
+                    <span class="btn-text">السلة</span>
                     <span id="cartCount" class="cart-count hidden">0</span>
                 </button>
-
-
             </div>
         </div>
-
-
     </nav>
 
-
-
-
-    <!-- ==================== -->
-    <!-- CART SIDEBAR -->
-    <!-- ==================== -->
+    <!-- سلة المشتريات -->
     <div id="cartOverlay" class="overlay hidden" aria-hidden="true"></div>
 
     <aside id="cartSidebar" class="cart-sidebar" role="dialog" aria-labelledby="cartTitle" aria-modal="true">
         <div class="cart-container">
-            <!-- Cart Header -->
             <header class="cart-header">
-                <h2 id="cartTitle" class="cart-title">Your Order</h2>
-                <button id="closeCart" class="btn-close" aria-label="Close cart">
+                <h2 id="cartTitle" class="cart-title">طلبك</h2>
+                <button id="closeCart" class="btn-close" aria-label="إغلاق السلة">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M6 18L18 6M6 6l12 12" />
                     </svg>
                 </button>
             </header>
 
-
-
-            <!-- Cart Items -->
             <div class="cart-content">
-                <div id="cartItems" class="cart-items">
-                    <!-- Cart items will be inserted here by JavaScript -->
-                </div>
+                <div id="cartItems" class="cart-items"></div>
 
-                <!-- Empty Cart State -->
                 <div id="emptyCart" class="empty-cart">
                     <div class="empty-cart-icon"><i data-lucide="shopping-bag"></i></div>
-                    <p class="empty-cart-title">Your cart is empty</p>
-                    <p class="empty-cart-subtitle">Add some delicious items!</p>
+                    <p class="empty-cart-title">سلتك فارغة</p>
+                    <p class="empty-cart-subtitle">أضف بعض الأطباق اللذيذة!</p>
                 </div>
             </div>
 
-            <!-- Cart Summary -->
             <div id="cartSummary" class="cart-summary hidden">
                 <div class="summary-row">
-                    <span>Subtotal</span>
-                    <span id="subtotal"><span class="currency">৳</span>0</span>
+                    <span>المجموع الفرعي</span>
+                    <span id="subtotal"><span class="currency">د.ع</span>0</span>
                 </div>
                 <div class="summary-row">
-                    <span>VAT (5%)</span>
-                    <span id="vat"><span class="currency">৳</span>0</span>
+                    <span>الضريبة (5%)</span>
+                    <span id="vat"><span class="currency">د.ع</span>0</span>
                 </div>
                 <div class="summary-row total">
-                    <span>Total</span>
-                    <span id="total" class="gradient-text"><span class="currency">৳</span>0</span>
+                    <span>الإجمالي</span>
+                    <span id="total" class="gradient-text"><span class="currency">د.ع</span>0</span>
                 </div>
 
-                <!-- Special Instructions -->
                 <div class="cart-instructions">
-                    <label for="instructions" class="instructions-label">Special Instructions (Optional)</label>
+                    <label for="instructions" class="instructions-label">تعليمات خاصة (اختياري)</label>
                     <textarea id="instructions" class="instructions-input"
-                        placeholder="Any allergies or special requests?" rows="2"></textarea>
+                        placeholder="هل لديك حساسية أو طلبات خاصة؟" rows="2"></textarea>
                 </div>
 
-                <!-- Payment Method Info -->
                 <div class="payment-method-container">
                     <div class="payment-options">
                         <div class="payment-option active">
                             <span class="payment-icon"><i data-lucide="banknote"></i></span>
                             <div class="payment-details">
-                                <span class="payment-label">Cash Payment</span>
-                                <span class="payment-sublabel">Please pay at the counter</span>
+                                <span class="payment-label">الدفع النقدي</span>
+                                <span class="payment-sublabel">يرجى الدفع عند الكاشير</span>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Place Order Button -->
                 <button id="placeOrder" class="btn btn-primary btn-place-order">
-                    <span>Place Order</span>
+                    <span>تأكيد الطلب</span>
                     <i data-lucide="send"></i>
                 </button>
             </div>
         </div>
     </aside>
 
-    <!-- ==================== -->
-    <!-- MAIN CONTENT -->
-    <!-- ==================== -->
+    <!-- المحتوى الرئيسي -->
     <main id="mainContent" class="main-content">
 
-        <!-- ==================== -->
-        <!-- HERO SECTION -->
-        <!-- ==================== -->
+        <!-- قسم البطل -->
         <section class="hero-section" aria-labelledby="heroTitle">
-            <!-- Unified Full-Screen Specials Background Slider -->
-            <div id="specials" class="specials-slider">
-                <!-- Slides will be dynamically injected here by JS -->
-            </div>
-
-
+            <div id="specials" class="specials-slider"></div>
         </section>
 
-        <!-- ==================== -->
-        <!-- MENU SECTION -->
-        <!-- ==================== -->
+        <!-- قسم القائمة -->
         <section id="menu" class="menu-section" aria-labelledby="menuTitle">
             <div class="section-container">
-                <!-- Section Header -->
                 <header class="section-header">
                     <h2 id="menuTitle" class="section-title scroll-reveal">
-                        Our <span class="gradient-text">Regular Menu</span>
+                        <span class="gradient-text">قائمتنا</span>
                     </h2>
                     <p class="section-subtitle scroll-reveal">
-                        Authentic Bangladeshi dishes made with love
+                        أطباق عراقية أصيلة مُعدّة بحب
                     </p>
                 </header>
 
-                <!-- Search Bar -->
                 <div class="search-container scroll-reveal">
                     <div class="search-box">
                         <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <circle cx="11" cy="11" r="8" />
                             <path d="M21 21l-4.35-4.35" />
                         </svg>
-                        <input type="search" id="menuSearch" class="search-input" placeholder="Search dishes..."
-                            aria-label="Search menu">
-                        <button id="clearSearch" class="search-clear hidden" aria-label="Clear search">
+                        <input type="search" id="menuSearch" class="search-input" placeholder="ابحث عن طبق..."
+                            aria-label="بحث في القائمة">
+                        <button id="clearSearch" class="search-clear hidden" aria-label="مسح البحث">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M6 18L18 6M6 6l12 12" />
                             </svg>
@@ -213,124 +164,107 @@
                     </div>
                 </div>
 
-                <!-- Category Tabs -->
-                <div class="category-tabs scroll-reveal" role="tablist" aria-label="Menu categories">
+                <div class="category-tabs scroll-reveal" role="tablist" aria-label="تصنيفات القائمة">
                     <button class="category-tab active" data-category="all" role="tab" aria-selected="true">
                         <span class="tab-icon"><i data-lucide="layout-grid"></i></span>
-                        <span class="tab-text">All</span>
+                        <span class="tab-text">الكل</span>
                     </button>
-                    <button class="category-tab" data-category="biriyani" role="tab" aria-selected="false">
+                    <button class="category-tab" data-category="appetizer" role="tab" aria-selected="false">
+                        <span class="tab-icon"><i data-lucide="salad"></i></span>
+                        <span class="tab-text">مقبلات</span>
+                    </button>
+                    <button class="category-tab" data-category="main" role="tab" aria-selected="false">
                         <span class="tab-icon"><i data-lucide="utensils-crossed"></i></span>
-                        <span class="tab-text">Biriyani</span>
+                        <span class="tab-text">أطباق رئيسية</span>
                     </button>
-                    <button class="category-tab" data-category="curry" role="tab" aria-selected="false">
-                        <span class="tab-icon"><i data-lucide="soup"></i></span>
-                        <span class="tab-text">Curry</span>
-                    </button>
-                    <button class="category-tab" data-category="kebab" role="tab" aria-selected="false">
+                    <button class="category-tab" data-category="grill" role="tab" aria-selected="false">
                         <span class="tab-icon"><i data-lucide="flame"></i></span>
-                        <span class="tab-text">Kebab</span>
-                    </button>
-                    <button class="category-tab" data-category="snacks" role="tab" aria-selected="false">
-                        <span class="tab-icon"><i data-lucide="cookie"></i></span>
-                        <span class="tab-text">Snacks</span>
+                        <span class="tab-text">مشويات</span>
                     </button>
                     <button class="category-tab" data-category="dessert" role="tab" aria-selected="false">
                         <span class="tab-icon"><i data-lucide="cake-slice"></i></span>
-                        <span class="tab-text">Dessert</span>
+                        <span class="tab-text">حلويات</span>
                     </button>
                     <button class="category-tab" data-category="drinks" role="tab" aria-selected="false">
                         <span class="tab-icon"><i data-lucide="cup-soda"></i></span>
-                        <span class="tab-text">Drinks</span>
+                        <span class="tab-text">مشروبات</span>
                     </button>
                 </div>
 
-                <!-- Menu Grid -->
-                <div id="menuGrid" class="menu-grid" role="list">
-                    <!-- Menu items will be inserted here by JavaScript -->
-                </div>
+                <div id="menuGrid" class="menu-grid" role="list"></div>
 
-                <!-- No Results Message -->
                 <div id="noResults" class="no-results hidden">
                     <div class="no-results-icon"><i data-lucide="search"></i></div>
-                    <p class="no-results-title">No dishes found</p>
-                    <p class="no-results-subtitle">Try a different search term</p>
+                    <p class="no-results-title">لم يتم العثور على أطباق</p>
+                    <p class="no-results-subtitle">جرب كلمة بحث أخرى</p>
                 </div>
             </div>
         </section>
 
-
-        <!-- ==================== -->
-        <!-- FEATURES SECTION -->
-        <!-- ==================== -->
+        <!-- قسم المميزات -->
         <section class="features-section" aria-labelledby="featuresTitle">
             <div class="section-container">
                 <header class="section-header">
                     <h2 id="featuresTitle" class="section-title scroll-reveal">
-                        Why <span class="gradient-text">Choose Us</span>
+                        لماذا <span class="gradient-text">تختارنا</span>
                     </h2>
                 </header>
 
                 <div class="features-grid">
                     <div class="feature-card scroll-reveal">
                         <div class="feature-icon"><i data-lucide="chef-hat"></i></div>
-                        <h3 class="feature-title">Expert Chefs</h3>
-                        <p class="feature-description">Our chefs bring decades of experience in authentic
-                            Bangladeshi cuisine</p>
+                        <h3 class="feature-title">طهاة محترفون</h3>
+                        <p class="feature-description">طهاة بأعوام من الخبرة في المطبخ العراقي الأصيل</p>
                     </div>
                     <div class="feature-card scroll-reveal">
                         <div class="feature-icon"><i data-lucide="leaf"></i></div>
-                        <h3 class="feature-title">Fresh Ingredients</h3>
-                        <p class="feature-description">We source the freshest local ingredients daily</p>
+                        <h3 class="feature-title">مكونات طازجة</h3>
+                        <p class="feature-description">نختار أجود المكونات المحلية الطازجة يومياً</p>
                     </div>
                     <div class="feature-card scroll-reveal">
                         <div class="feature-icon"><i data-lucide="zap"></i></div>
-                        <h3 class="feature-title">Quick Service</h3>
-                        <p class="feature-description">Hot food served to your table in 15-20 minutes</p>
+                        <h3 class="feature-title">خدمة سريعة</h3>
+                        <p class="feature-description">طعامك الساخن يصل إلى طاولتك خلال 15-20 دقيقة</p>
                     </div>
                     <div class="feature-card scroll-reveal">
                         <div class="feature-icon"><i data-lucide="check-circle"></i></div>
-                        <h3 class="feature-title">Quality Promise</h3>
-                        <p class="feature-description">100% satisfaction guaranteed or we'll make it right</p>
+                        <h3 class="feature-title">وعد بالجودة</h3>
+                        <p class="feature-description">رضاك 100% مضمون أو سنُصلّح الأمر</p>
                     </div>
                 </div>
             </div>
         </section>
 
-        <!-- ==================== -->
-        <!-- FOOTER -->
-        <!-- ==================== -->
+        <!-- التذييل -->
         <footer class="footer" role="contentinfo">
             <div class="footer-container">
                 <div class="footer-grid">
-                    <!-- Brand Column -->
                     <div class="footer-brand">
                         <div class="footer-logo">
                             <div class="brand-logo">
-                                <img src="assets/images/logo.png" alt="Rannaghor Logo">
+                                <img src="assets/images/logo.png" alt="شعار راناغور">
                             </div>
                             <div class="brand-text">
-                                <span class="brand-name">Rannaghor</span>
+                                <span class="brand-name">راناغور</span>
                             </div>
                         </div>
                         <p class="footer-description">
-                            Authentic Bangladeshi cuisine. Every dish tells a story of tradition and
-                            love.
+                            مطعم عراقي أصيل. كل طبق يروي قصة تقاليد وحب.
                         </p>
                         <div class="social-links">
-                            <a href="#" class="social-link" aria-label="Facebook">
+                            <a href="#" class="social-link" aria-label="فيسبوك">
                                 <svg viewBox="0 0 24 24" fill="currentColor">
                                     <path d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z" />
                                 </svg>
                             </a>
-                            <a href="#" class="social-link" aria-label="Instagram">
+                            <a href="#" class="social-link" aria-label="انستغرام">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <rect x="2" y="2" width="20" height="20" rx="5" />
                                     <circle cx="12" cy="12" r="4" />
                                     <circle cx="18" cy="6" r="1" />
                                 </svg>
                             </a>
-                            <a href="#" class="social-link" aria-label="Twitter">
+                            <a href="#" class="social-link" aria-label="تويتر">
                                 <svg viewBox="0 0 24 24" fill="currentColor">
                                     <path
                                         d="M23 3a10.9 10.9 0 01-3.14 1.53 4.48 4.48 0 00-7.86 3v1A10.66 10.66 0 013 4s-4 9 5 13a11.64 11.64 0 01-7 2c9 5 20 0 20-11.5a4.5 4.5 0 00-.08-.83A7.72 7.72 0 0023 3z" />
@@ -339,17 +273,16 @@
                         </div>
                     </div>
 
-                    <!-- Contact Column -->
                     <div class="footer-column">
-                        <h4 class="footer-heading">Contact</h4>
+                        <h4 class="footer-heading">تواصل معنا</h4>
                         <ul class="footer-links">
                             <li>
                                 <span class="footer-icon"><i data-lucide="map-pin"></i></span>
-                                <a href="https://maps.app.goo.gl/3uwBWRVSph2sTfhd8">Mirpur, Dhaka-1216</a>
+                                <a href="#">الكرادة، بغداد</a>
                             </li>
                             <li>
                                 <span class="footer-icon"><i data-lucide="phone"></i></span>
-                                <a href="tel:+8801234567890">+880 1234-567890</a>
+                                <a href="tel:+9647700000000">+964 770 000 0000</a>
                             </li>
                             <li>
                                 <span class="footer-icon"><i data-lucide="mail"></i></span>
@@ -358,45 +291,42 @@
                         </ul>
                     </div>
 
-                    <!-- Hours Column -->
                     <div class="footer-column">
-                        <h4 class="footer-heading">Hours</h4>
+                        <h4 class="footer-heading">أوقات العمل</h4>
                         <ul class="footer-links">
                             <li>
-                                <span class="day">Sunday - Thursday</span>
-                                <span class="time">11AM - 11PM</span>
+                                <span class="day">الأحد - الخميس</span>
+                                <span class="time">11 ص - 11 م</span>
                             </li>
                             <li>
-                                <span class="day">Friday</span>
-                                <span class="time">1PM - 11PM</span>
+                                <span class="day">الجمعة</span>
+                                <span class="time">1 م - 11 م</span>
                             </li>
                             <li>
-                                <span class="day">Saturday</span>
-                                <span class="time">11AM - 12AM</span>
+                                <span class="day">السبت</span>
+                                <span class="time">11 ص - 12 م</span>
                             </li>
                         </ul>
                     </div>
 
-                    <!-- Quick Links Column -->
                     <div class="footer-column">
-                        <h4 class="footer-heading">Quick Links</h4>
+                        <h4 class="footer-heading">روابط سريعة</h4>
                         <ul class="footer-links">
-                            <li><a href="#menu">Menu</a></li>
-                            <li><a href="#specials">Today's Specials</a></li>
-                            <li><a href="#">About Us</a></li>
-                            <li><a href="#">Privacy Policy</a></li>
+                            <li><a href="#menu">القائمة</a></li>
+                            <li><a href="#specials">أطباق اليوم</a></li>
+                            <li><a href="#">من نحن</a></li>
+                            <li><a href="#">سياسة الخصوصية</a></li>
                         </ul>
                     </div>
                 </div>
 
-                <!-- Footer Bottom -->
                 <div class="footer-bottom">
                     <p>
-                        © 2026 Rannaghor. All rights reserved.
+                        © 2026 راناغور. جميع الحقوق محفوظة.
                         <br>
-                        Designed & Developed by
+                        صمم وطور بواسطة
                         <a href="https://github.com/tamimtxd" target="_blank">
-                            Tamim
+                            تميم
                         </a>
                     </p>
                 </div>
@@ -404,38 +334,34 @@
         </footer>
     </main>
 
-    <!-- ==================== -->
-    <!-- MODALS -->
-    <!-- ==================== -->
+    <!-- النوافذ المنبثقة -->
 
-    <!-- Orders History Modal -->
+    <!-- نافذة سجل الطلبات -->
     <div id="ordersModal" class="modal hidden" role="dialog" aria-labelledby="ordersModalTitle" aria-modal="true">
         <div class="modal-backdrop"></div>
         <div class="modal-container">
             <div class="modal-content modal-md">
                 <header class="modal-header">
-                    <h3 id="ordersModalTitle" class="modal-title">Order History</h3>
-                    <button id="closeOrdersModal" class="btn-close" aria-label="Close">
+                    <h3 id="ordersModalTitle" class="modal-title">سجل الطلبات</h3>
+                    <button id="closeOrdersModal" class="btn-close" aria-label="إغلاق">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <path d="M6 18L18 6M6 6l12 12" />
                         </svg>
                     </button>
                 </header>
                 <div class="modal-body">
-                    <div id="ordersList" class="orders-list">
-                        <!-- Orders will be inserted here by JavaScript -->
-                    </div>
+                    <div id="ordersList" class="orders-list"></div>
                     <div id="noOrders" class="empty-state">
                         <div class="empty-state-icon"><i data-lucide="clipboard-list"></i></div>
-                        <p class="empty-state-title">No orders yet</p>
-                        <p class="empty-state-subtitle">Your order history will appear here</p>
+                        <p class="empty-state-title">لا توجد طلبات بعد</p>
+                        <p class="empty-state-subtitle">سيظهر سجل طلباتك هنا</p>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Track Order Modal -->
+    <!-- نافذة تتبع الطلب -->
     <div id="trackOrderModal" class="modal hidden" role="dialog" aria-labelledby="trackOrderModalTitle"
         aria-modal="true">
         <div class="modal-backdrop"></div>
@@ -443,140 +369,127 @@
             <div class="modal-content modal-md">
                 <header class="modal-header">
                     <div class="modal-header-left">
-                        <h3 id="trackOrderModalTitle" class="modal-title">Track Order</h3>
+                        <h3 id="trackOrderModalTitle" class="modal-title">تتبع الطلب</h3>
                         <div class="live-badge">
                             <div class="live-dot"></div>
-                            <span>Live</span>
+                            <span>مباشر</span>
                         </div>
                     </div>
-                    <button id="closeTrackOrderModal" class="btn-close" aria-label="Close">
+                    <button id="closeTrackOrderModal" class="btn-close" aria-label="إغلاق">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <path d="M6 18L18 6M6 6l12 12" />
                         </svg>
                     </button>
                 </header>
                 <div class="modal-body">
-                    <div id="trackOrderList" class="track-order-list">
-                        <!-- Active orders with status tracker will be inserted here -->
-                    </div>
+                    <div id="trackOrderList" class="track-order-list"></div>
                     <div id="noActiveOrders" class="empty-state hidden">
                         <div class="empty-state-icon">✅</div>
-                        <p class="empty-state-title">No active orders</p>
-                        <p class="empty-state-subtitle">All your orders have been served!</p>
+                        <p class="empty-state-title">لا توجد طلبات نشطة</p>
+                        <p class="empty-state-subtitle">تم تقديم جميع طلباتك!</p>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Order Success Modal -->
+    <!-- نافذة نجاح الطلب -->
     <div id="successModal" class="modal hidden" role="dialog" aria-labelledby="successModalTitle" aria-modal="true">
         <div class="modal-backdrop"></div>
         <div class="modal-container">
             <div class="modal-content modal-sm">
                 <div class="success-content">
-                    <!-- Animated Checkmark -->
                     <div class="success-checkmark">
                         <svg viewBox="0 0 24 24">
                             <path d="M5 13l4 4L19 7" />
                         </svg>
                     </div>
 
-                    <h3 id="successModalTitle" class="success-title">Order Placed!</h3>
-                    <p class="success-subtitle">Your order has been sent to the kitchen</p>
-                    <p class="order-number">Order #<span id="orderNumber">12345</span></p>
+                    <h3 id="successModalTitle" class="success-title">تم الطلب!</h3>
+                    <p class="success-subtitle">تم إرسال طلبك إلى المطبخ</p>
+                    <p class="order-number">رقم الطلب #<span id="orderNumber">12345</span></p>
 
-                    <!-- Info Cards -->
                     <div class="success-info-grid">
                         <div class="success-info-card">
                             <div class="info-icon"><i data-lucide="clock"></i></div>
-                            <p class="info-label">Estimated Time</p>
-                            <p class="info-value">15-20 min</p>
+                            <p class="info-label">الوقت المقدر</p>
+                            <p class="info-value">15-20 دقيقة</p>
                         </div>
                         <div class="success-info-card">
                             <div class="info-icon"><i data-lucide="armchair"></i></div>
-                            <p class="info-label">Delivering to</p>
-                            <p class="info-value">Table <span id="successTableNumber">-</span></p>
+                            <p class="info-label">الوصول إلى</p>
+                            <p class="info-value">طاولة <span id="successTableNumber">-</span></p>
                         </div>
                     </div>
 
-                    <!-- Tip Message -->
                     <div class="success-tip">
-                        <p><i data-lucide="info" class="inline-icon"></i> Tap <strong>"Track Order"</strong> button to
-                            see real-time status updates</p>
+                        <p><i data-lucide="info" class="inline-icon"></i> اضغط <strong>"تتبع الطلب"</strong> لرؤية
+                            تحديثات الحالة المباشرة</p>
                     </div>
 
                     <button id="closeSuccessModal" class="btn btn-primary btn-block">
-                        Continue Ordering
+                        متابعة الطلب
                     </button>
                 </div>
             </div>
         </div>
     </div>
 
-
-
-    <!-- Item Detail Modal -->
+    <!-- نافذة تفاصيل الصنف -->
     <div id="itemModal" class="modal hidden" role="dialog" aria-labelledby="itemModalTitle" aria-modal="true">
         <div class="modal-backdrop"></div>
         <div class="modal-container">
             <div class="modal-content modal-md">
-                <button id="closeItemModal" class="btn-close modal-close-top" aria-label="Close">
+                <button id="closeItemModal" class="btn-close modal-close-top" aria-label="إغلاق">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M6 18L18 6M6 6l12 12" />
                     </svg>
                 </button>
 
                 <div class="item-modal-content" id="itemModalContent">
-                    <!-- Left Column: Image & Core Info -->
                     <div class="item-modal-left">
                         <div class="item-modal-visual">
-                            <div id="itemModalIcon" class="main-image-container">
-                                <!-- Image inserted by JS -->
-                            </div>
+                            <div id="itemModalIcon" class="main-image-container"></div>
                             <div class="modal-rating-header">
                                 <div class="main-rating-stars">
                                     <i data-lucide="star" class="icon-star-filled"></i>
                                 </div>
                                 <span id="itemModalAvgRating" class="rating-number">0.0</span>
-                                <span id="itemModalRatingCount" class="rating-count">(0 reviews)</span>
+                                <span id="itemModalRatingCount" class="rating-count">(0 تقييم)</span>
                             </div>
                         </div>
 
                         <div class="item-modal-details-box">
                             <div class="item-modal-header-info">
-                                <h3 id="itemModalTitle" class="item-title-lg">Item Name</h3>
-                                <p id="itemModalDesc" class="item-desc-md">Description</p>
+                                <h3 id="itemModalTitle" class="item-title-lg">اسم الصنف</h3>
+                                <p id="itemModalDesc" class="item-desc-md">الوصف</p>
                             </div>
 
                             <div class="item-modal-pricing-row">
-                                <span id="itemModalPrice" class="item-price-lg">৳0</span>
+                                <span id="itemModalPrice" class="item-price-lg">د.ع0</span>
                                 <div class="item-qty-control">
                                     <button class="qty-btn-v2" id="itemQtyMinus"
-                                        aria-label="Decrease quantity">−</button>
+                                        aria-label="تقليل الكمية">−</button>
                                     <span class="qty-val-v2" id="itemQtyValue">1</span>
                                     <button class="qty-btn-v2" id="itemQtyPlus"
-                                        aria-label="Increase quantity">+</button>
+                                        aria-label="زيادة الكمية">+</button>
                                 </div>
                             </div>
 
                             <button id="addItemToCart" class="btn btn-primary btn-add-cart-v2">
-                                <span>Add to Cart</span>
+                                <span>أضف للسلة</span>
                                 <span class="btn-divider"></span>
-                                <span id="itemTotalPrice">৳0</span>
+                                <span id="itemTotalPrice">د.ع0</span>
                             </button>
                         </div>
                     </div>
 
-                    <!-- Right Column: Reviews -->
                     <div class="item-modal-right">
                         <div class="reviews-section">
-                            <h4 class="reviews-section-title">CUSTOMER REVIEWS</h4>
-                            <div id="itemReviewsList" class="reviews-scroll-area">
-                                <!-- Reviews inserted by JS -->
-                            </div>
+                            <h4 class="reviews-section-title">تقييمات الزبائن</h4>
+                            <div id="itemReviewsList" class="reviews-scroll-area"></div>
                             <div id="noReviews" class="no-reviews-placeholder">
-                                <span>No reviews yet</span>
+                                <span>لا توجد تقييمات بعد</span>
                             </div>
                         </div>
                     </div>
@@ -585,34 +498,31 @@
         </div>
     </div>
 
-    <!-- Rating Modal -->
+    <!-- نافذة التقييم -->
     <div id="ratingModal" class="modal hidden" role="dialog" aria-labelledby="ratingModalTitle" aria-modal="true">
         <div class="modal-backdrop"></div>
         <div class="modal-container">
             <div class="modal-content modal-md">
-                <!-- Rating View -->
                 <div id="ratingView">
                     <header class="modal-header">
                         <div>
-                            <h3 id="ratingModalTitle" class="modal-title">Rate Your Food</h3>
-                            <p class="rating-order-id">Order #<span id="ratingOrderNumber">-</span></p>
+                            <h3 id="ratingModalTitle" class="modal-title">قيّم طعامك</h3>
+                            <p class="rating-order-id">رقم الطلب #<span id="ratingOrderNumber">-</span></p>
                         </div>
-                        <button id="closeRatingModal" class="btn-close" aria-label="Close">
+                        <button id="closeRatingModal" class="btn-close" aria-label="إغلاق">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M6 18L18 6M6 6l12 12" />
                             </svg>
                         </button>
                     </header>
                     <div class="modal-body">
-                        <p class="rating-subtitle">How was each dish? Tap the stars to rate!</p>
-                        <div id="ratingItemsList" class="rating-items-list">
-                            <!-- Per-item rating rows inserted by JS -->
-                        </div>
+                        <p class="rating-subtitle">كيف كان كل طبق؟ اضغط على النجوم للتقييم!</p>
+                        <div id="ratingItemsList" class="rating-items-list"></div>
                     </div>
                     <div class="rating-actions">
-                        <button id="skipRating" class="btn btn-outline">Skip</button>
+                        <button id="skipRating" class="btn btn-outline">تخطي</button>
                         <button id="submitRating" class="btn btn-primary">
-                            <span>Submit</span>
+                            <span>إرسال</span>
                         </button>
                     </div>
                 </div>
@@ -620,36 +530,30 @@
         </div>
     </div>
 
-    <!-- ==================== -->
-    <!-- FLOATING ELEMENTS -->
-    <!-- ==================== -->
+    <!-- العناصر العائمة -->
 
-
-
-    <!-- Floating Track Order Button -->
     <div id="floatingTrackOrder" class="floating-track hidden">
         <button id="floatingTrackBtn" class="fab fab-track">
             <div class="live-dot"></div>
-            <span class="fab-text">Track Order</span>
+            <span class="fab-text">تتبع الطلب</span>
             <span id="floatingOrderCount" class="fab-badge">1</span>
         </button>
     </div>
 
-    <!-- Toast Container -->
-    <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true">
-        <!-- Toast notifications will be inserted here -->
-    </div>
+    <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-    <!-- Back to Top Button -->
-    <button id="backToTop" class="back-to-top hidden" aria-label="Back to top">
+    <button id="backToTop" class="back-to-top hidden" aria-label="العودة للأعلى">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M18 15l-6-6-6 6" />
         </svg>
     </button>
 
-    <!-- Scripts -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="js/supabase-config.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/cart.js"></script>
+    <script src="js/orders.js"></script>
+    <script src="js/ratings.js"></script>
     <script src="js/script.js"></script>
 </body>
 

@@ -1,23 +1,20 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Rannaghor | Management</title>
-    <!-- Fonts -->
+    <title>راناغور | لوحة التحكم</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800&family=Poppins:wght@300;400;500;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800&family=Poppins:wght@300;400;500;600;700&family=Noto+Kufi+Arabic:wght@300;400;500;600;700;800&display=swap"
         rel="stylesheet">
 
     <link rel="stylesheet" href="../css/style.css">
 
-    <!-- Favicon -->
     <link rel="icon" type="image/png" href="../assets/images/logo.png">
 
-    <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
         :root {
@@ -32,14 +29,13 @@
                 radial-gradient(circle at 0% 0%, rgba(255, 140, 0, 0.05) 0%, transparent 50%),
                 radial-gradient(circle at 100% 100%, rgba(220, 20, 60, 0.05) 0%, transparent 50%);
             color: #fff;
-            font-family: 'Poppins', sans-serif;
+            font-family: 'Noto Kufi Arabic', 'Poppins', sans-serif;
             min-height: 100vh;
             display: flex;
             flex-direction: column;
-            padding-top: var(--nav-height); /* Space for fixed nav */
+            padding-top: var(--nav-height);
         }
 
-        /* Navigation Style (Matches Kitchen) */
         .admin-nav {
             height: var(--nav-height);
             background: rgba(10, 10, 10, 0.82);
@@ -226,9 +222,6 @@
             width: 100%;
         }
 
-
-
-        /* Controls */
         .admin-controls {
             display: flex;
             align-items: center;
@@ -297,7 +290,7 @@
             }
 
             .nav-actions span {
-                display: none; /* Hide button text on small screens */
+                display: none;
             }
 
             .nav-actions .btn {
@@ -318,20 +311,24 @@
         <div class="admin-nav-container">
             <div class="nav-brand">
                 <div class="brand-icon">
-                    <img src="../assets/images/logo.png" alt="Rannaghor Logo">
+                    <img src="../assets/images/logo.png" alt="شعار راناغور">
                 </div>
                 <div class="brand-text">
-                    <span class="brand-name">Rannaghor</span>
+                    <span class="brand-name">راناغور</span>
                     <div class="brand-sub-row">
-                        <span class="brand-tagline">Admin Dashboard</span>
+                        <span class="brand-tagline">لوحة التحكم</span>
                     </div>
                 </div>
             </div>
 
             <div class="nav-actions">
+                <a href="admin.html" class="btn btn-outline btn-sm">
+                    <i data-lucide="settings"></i>
+                    <span>إدارة القائمة</span>
+                </a>
                 <a href="kitchen.html" target="_blank" class="btn btn-primary btn-sm">
                     <i data-lucide="chef-hat"></i>
-                    <span>Kitchen</span>
+                    <span>المطبخ</span>
                 </a>
             </div>
         </div>
@@ -340,25 +337,23 @@
     <div class="admin-container">
         <main class="qr-management-section">
             <div class="management-header">
-                <h2 class="selector-title">Table Management</h2>
+                <h2 class="selector-title">إدارة الطاولات</h2>
                 <div class="admin-controls">
-                    <label for="tableCount">Number of Tables</label>
+                    <label for="tableCount">عدد الطاولات</label>
                     <input type="number" id="tableCount" value="4" min="1" max="100" />
                 </div>
             </div>
 
-            <div id="qrGridContainer" class="qr-management-grid">
-                <!-- QR Cards will be dynamically injected here -->
-            </div>
+            <div id="qrGridContainer" class="qr-management-grid"></div>
         </main>
 
         <footer class="admin-footer">
             <p>
-                © 2026 Rannaghor. All rights reserved.
+                © 2026 راناغور. جميع الحقوق محفوظة.
                 <br>
-                Designed & Developed by
+                صمم وطور بواسطة
                 <a href="https://github.com/tamimtxd" target="_blank">
-                    Tamim
+                    تميم
                 </a>
             </p>
         </footer>

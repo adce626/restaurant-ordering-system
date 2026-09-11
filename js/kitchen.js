@@ -1,15 +1,15 @@
 /**
- * Kitchen Dashboard Logic - Rannaghor
- * Handles Realtime Order Monitoring, Status Updates, Search, and Mobile UI
+ * لوحة المطبخ - راناغور
+ * تتبع الطلبات بالوقت الفعلي، تحديث الحالة، البحث، واجهة الموبايل
  */
 
-// State
+// الحالة
 let orders = [];
 let waiterCalls = [];
 let searchQuery = '';
 let activeMobileColumn = 'received';
 
-// DOM Elements
+// عناصر DOM
 const DOM = {
     lists: {
         'received': document.getElementById('list-received'),
@@ -38,41 +38,42 @@ const DOM = {
     manualRefresh: document.getElementById('manualRefresh')
 };
 
+// تسميات الحالة بالعربية
+const STATUS_LABELS = {
+    'received': 'مستلم',
+    'preparing': 'قيد التحضير',
+    'ready': 'جاهز',
+    'served': 'تم التقديم'
+};
+
 /**
- * Initialize Dashboard
+ * تهيئة اللوحة
  */
 async function init() {
-
     setupEventListeners();
     await Promise.all([
         fetchActiveOrders(),
         fetchWaiterCalls()
     ]);
-    // Setup Realtime connection (Instant updates)
     setupRealtime();
 
-    // Background Sync Loop: Ensures data stays current even if Realtime is throttled/dropped
-    // Runs every 5 seconds as a robust fallback for cross-device updates
+    // حلقة المزامنة في الخلفية
     setInterval(async () => {
         await Promise.all([
             fetchActiveOrders(),
             fetchWaiterCalls()
         ]);
         renderDashboard();
-    }, 5000);
+    }, 2000);
 
-    // Initial render
     renderDashboard();
-
-    // Initial Lucide icons render
     if (window.lucide) lucide.createIcons();
 }
 
 /**
- * Setup Event Listeners
+ * إعداد مستمعي الأحداث
  */
 function setupEventListeners() {
-    // Search
     if (DOM.orderSearch) {
         DOM.orderSearch.addEventListener('input', (e) => {
             searchQuery = e.target.value.toLowerCase();
@@ -92,14 +93,13 @@ function setupEventListeners() {
         });
     }
 
-    // Mobile Column Switching
     DOM.mobileTabs.forEach(tab => {
         tab.addEventListener('click', () => {
             const columnId = tab.dataset.column;
             switchMobileColumn(columnId);
         });
     });
-    // Manual Refresh
+
     if (DOM.manualRefresh) {
         DOM.manualRefresh.addEventListener('click', () => {
             DOM.manualRefresh.classList.add('refreshing');
@@ -112,19 +112,16 @@ function setupEventListeners() {
         });
     }
 
-    // Refresh on visibility change (more robust than focus)
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
             Promise.all([
                 fetchActiveOrders(),
                 fetchWaiterCalls()
             ]);
-            // Ensure real-time is still healthy
             setupRealtime();
         }
     });
 
-    // Also keep focus as a backup for some browsers
     window.addEventListener('focus', () => {
         if (document.visibilityState === 'visible') {
             fetchActiveOrders();
@@ -134,39 +131,33 @@ function setupEventListeners() {
 }
 
 /**
- * Switch Mobile Column
+ * تبديل عمود الموبايل
  */
 function switchMobileColumn(columnId) {
     activeMobileColumn = columnId;
 
-    // Update tabs
     DOM.mobileTabs.forEach(tab => {
         tab.classList.toggle('active', tab.dataset.column === columnId);
     });
 
-    // Update columns
     DOM.columns.forEach(col => {
         col.classList.toggle('active', col.id === `column-${columnId}`);
     });
 }
 
 /**
- * Fetch orders that are not served yet, plus a small history of served orders
+ * جلب الطلبات النشطة
  */
 async function fetchActiveOrders() {
     try {
-        
-        // 1. Fetch all active orders (received, preparing, ready)
-        // This ensures the kitchen never "loses" an order that needs action
         const { data: activeData, error: activeError } = await supabaseClient
             .from('orders')
             .select('*')
             .in('status', ['received', 'preparing', 'ready'])
-            .order('created_at', { ascending: true }); // Oldest first for active
+            .order('created_at', { ascending: true });
 
         if (activeError) throw activeError;
 
-        // 2. Fetch recent history (served)
         const { data: servedData, error: servedError } = await supabaseClient
             .from('orders')
             .select('*')
@@ -176,13 +167,10 @@ async function fetchActiveOrders() {
 
         if (servedError) throw servedError;
 
-        // Combine and update state
         const allOrders = [...(activeData || []), ...(servedData || [])];
-        
-        // Use a Set to ensure uniqueness if any duplicates occur during merge
         const uniqueOrders = [];
         const seenIds = new Set();
-        
+
         allOrders.forEach(o => {
             if (!seenIds.has(o.id)) {
                 uniqueOrders.push(o);
@@ -193,15 +181,7 @@ async function fetchActiveOrders() {
         orders = uniqueOrders;
         renderDashboard();
     } catch (err) {
-        console.error('CRITICAL: Error fetching orders:', err.message);
-        // If we have no orders at all, maybe show a warning in the UI
-        if (orders.length === 0) {
-            const statusEl = document.getElementById('connectionStatus');
-            if (statusEl) {
-                statusEl.textContent = 'Offline - Error Loading Orders';
-                statusEl.className = 'status-badge status-offline';
-            }
-        }
+        console.error('خطأ في جلب الطلبات:', err.message);
     }
 }
 
@@ -217,19 +197,18 @@ async function fetchWaiterCalls() {
         waiterCalls = data || [];
         renderServiceAlerts();
     } catch (err) {
-        console.error('Error fetching waiter calls:', err.message);
+        console.error('خطأ في جلب نداءات النادل:', err.message);
     }
 }
 
 /**
- * Setup Realtime Listeners
+ * إعداد الاتصال بالوقت الفعلي
  */
 let pollingInterval = null;
 
 function setupRealtime() {
     supabaseClient.removeAllChannels();
 
-    // Orders Channel
     const ordersChannel = supabaseClient
         .channel('kitchen-orders')
         .on('postgres_changes', {
@@ -239,10 +218,8 @@ function setupRealtime() {
         }, (payload) => {
             handleOrderUpdate(payload);
         })
-        .subscribe((status) => {
-        });
+        .subscribe((status) => {});
 
-    // Waiter Calls Channel
     const waiterChannel = supabaseClient
         .channel('waiter-calls')
         .on('postgres_changes', {
@@ -252,17 +229,13 @@ function setupRealtime() {
         }, (payload) => {
             handleWaiterUpdate(payload);
         })
-        .subscribe((status) => {
-            // No action needed for waiter status anymore
-        });
+        .subscribe((status) => {});
 }
 
-function startPollingFallback() {
-    // Polling removed as per user request
-}
+function startPollingFallback() {}
 
 /**
- * Handle Realtime Payloads for Waiter
+ * معالجة تحديثات النادل
  */
 function handleWaiterUpdate(payload) {
     const { eventType, new: newRecord, old: oldRecord } = payload;
@@ -270,7 +243,7 @@ function handleWaiterUpdate(payload) {
     if (eventType === 'INSERT') {
         if (newRecord.status === 'pending') {
             waiterCalls.push(newRecord);
-            playNotification(); // Maybe a different sound eventually
+            playNotification();
         }
     } else if (eventType === 'UPDATE') {
         if (newRecord.status === 'resolved') {
@@ -287,7 +260,7 @@ function handleWaiterUpdate(payload) {
 }
 
 /**
- * Render Service Alerts (Waiter Calls)
+ * عرض تنبيهات الخدمة
  */
 function renderServiceAlerts() {
     if (!DOM.serviceAlerts) return;
@@ -302,20 +275,19 @@ function renderServiceAlerts() {
     DOM.serviceAlerts.innerHTML = waiterCalls.map(call => `
         <div class="service-alert" data-call-id="${call.id}">
             <span class="alert-icon"><i data-lucide="bell"></i></span>
-            <span class="alert-text">Table ${call.table_number} is calling!</span>
-            <button class="btn-resolve-alert" onclick="resolveServiceAlert('${call.id}')">Handled</button>
+            <span class="alert-text">الطاولة ${call.table_number} تستدعي النادل!</span>
+            <button class="btn-resolve-alert" onclick="resolveServiceAlert('${call.id}')">تم التعامل</button>
         </div>
     `).join('');
-    
+
     if (window.lucide) lucide.createIcons();
 }
 
 /**
- * Resolve Service Alert
+ * حل تنبيه الخدمة
  */
 async function resolveServiceAlert(id) {
     try {
-        // Optimistic UI
         waiterCalls = waiterCalls.filter(c => c.id !== id);
         renderServiceAlerts();
 
@@ -326,13 +298,13 @@ async function resolveServiceAlert(id) {
 
         if (error) throw error;
     } catch (err) {
-        console.error('Resolve failed:', err);
+        console.error('فشل الحل:', err);
         fetchWaiterCalls();
     }
 }
 
 /**
- * Handle Realtime Payloads for Orders
+ * معالجة تحديثات الطلبات
  */
 function handleOrderUpdate(payload) {
     const { eventType, new: newRecord, old: oldRecord } = payload;
@@ -354,24 +326,21 @@ function handleOrderUpdate(payload) {
 }
 
 /**
- * Render all columns
+ * عرض لوحة التحكم
  */
 function renderDashboard() {
-    // Apply search filter if active
     let filteredOrders = orders;
     if (searchQuery) {
         filteredOrders = orders.filter(o => {
             const tableNum = (o.table_number || '').toString();
             const orderNum = (o.order_number || '').toString();
 
-            // Flexible table match: matches "4", "Table 4", or "t4"
             const tableMatch = tableNum.includes(searchQuery) ||
                 `table ${tableNum}`.toLowerCase().includes(searchQuery) ||
                 `t${tableNum}`.toLowerCase().includes(searchQuery);
 
             const orderMatch = orderNum.includes(searchQuery);
 
-            // Check items for food names safely
             let foodMatch = false;
             try {
                 const items = typeof o.items === 'string' ? JSON.parse(o.items) : o.items;
@@ -381,14 +350,13 @@ function renderDashboard() {
                     );
                 }
             } catch (e) {
-                console.error("Error parsing items for search:", e);
+                console.error("خطأ في تحليل الأطباق:", e);
             }
 
             return tableMatch || orderMatch || foodMatch;
         });
     }
 
-    // Grouping
     const groups = {
         'received': filteredOrders.filter(o => o.status === 'received').sort((a, b) => new Date(a.created_at) - new Date(b.created_at)),
         'preparing': filteredOrders.filter(o => o.status === 'preparing').sort((a, b) => new Date(a.created_at) - new Date(b.created_at)),
@@ -396,7 +364,6 @@ function renderDashboard() {
         'served': filteredOrders.filter(o => o.status === 'served').sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 10)
     };
 
-    // Update Counts
     let activeTotal = 0;
     Object.keys(groups).forEach(status => {
         const count = groups[status].length;
@@ -404,20 +371,16 @@ function renderDashboard() {
         if (DOM.mobileCounts[status]) DOM.mobileCounts[status].textContent = count;
         if (status !== 'served') activeTotal += count;
 
-        // Render List
         if (DOM.lists[status]) {
             const listEl = DOM.lists[status];
             const newOrders = groups[status];
 
-            // Generate IDs string to check if the sequence changed
             const newIds = newOrders.map(o => o.id).join(',');
             const currentIds = Array.from(listEl.children).map(child => child.dataset.orderId).join(',');
 
             if (newIds !== currentIds) {
-                // Sequence or items changed: Full refresh
                 listEl.innerHTML = newOrders.map(o => createOrderCard(o)).join('');
             } else {
-                // Sequence is same: Only update time labels for existing cards
                 newOrders.forEach((order, idx) => {
                     const card = listEl.children[idx];
                     const timeInfo = getTimeInfo(order.created_at);
@@ -426,7 +389,6 @@ function renderDashboard() {
                         const newTimeHtml = `<span class="time-icon"><i data-lucide="clock"></i></span> ${timeInfo.label}`;
                         if (timeEl.innerHTML !== newTimeHtml) {
                             timeEl.innerHTML = newTimeHtml;
-                            // Also update classes for warnings
                             timeEl.className = `time-elapsed ${timeInfo.textClass}`;
                         }
                     }
@@ -439,11 +401,10 @@ function renderDashboard() {
 }
 
 /**
- * Helper to fix image paths for subfolder pages
+ * مسار الألوان
  */
 function fixImagePath(path) {
     if (!path) return '';
-    // If it's a relative path starting with assets/, prefix with ../
     if (path.startsWith('assets/')) {
         return '../' + path;
     }
@@ -451,7 +412,7 @@ function fixImagePath(path) {
 }
 
 /**
- * Create HTML for an order card
+ * إنشاء بطاقة طلب
  */
 function createOrderCard(order) {
     const timeInfo = getTimeInfo(order.created_at);
@@ -459,20 +420,20 @@ function createOrderCard(order) {
 
     let actionBtn = '';
     if (order.status === 'received') {
-        actionBtn = `<button class="btn-kitchen btn-next" onclick="updateStatus('${order.id}', 'preparing')">Start Cooking</button>`;
+        actionBtn = `<button class="btn-kitchen btn-next" onclick="updateStatus('${order.id}', 'preparing')">بدء التحضير</button>`;
     } else if (order.status === 'preparing') {
-        actionBtn = `<button class="btn-kitchen btn-finish" onclick="updateStatus('${order.id}', 'ready')">Ready</button>`;
+        actionBtn = `<button class="btn-kitchen btn-finish" onclick="updateStatus('${order.id}', 'ready')">جاهز</button>`;
     } else if (order.status === 'ready') {
-        actionBtn = `<button class="btn-kitchen btn-serve" onclick="updateStatus('${order.id}', 'served')">Serve</button>`;
+        actionBtn = `<button class="btn-kitchen btn-serve" onclick="updateStatus('${order.id}', 'served')">تقديم</button>`;
     } else {
-        actionBtn = `<span class="served-badge">Served <i data-lucide="check-circle"></i></span>`;
+        actionBtn = `<span class="served-badge">تم التقديم <i data-lucide="check-circle"></i></span>`;
     }
 
     return `
         <article class="kitchen-card ${timeInfo.class}" data-order-id="${order.id}">
             <div class="card-header">
                 <span class="order-id">#${order.order_number}</span>
-                <span class="table-badge">Table ${order.table_number}</span>
+                <span class="table-badge">الطاولة ${order.table_number}</span>
             </div>
             <div class="card-items">
                 ${items.map(item => `
@@ -499,7 +460,7 @@ function createOrderCard(order) {
 }
 
 /**
- * Get time-based classes and labels
+ * معلومات الوقت
  */
 function getTimeInfo(timestamp) {
     const diffMs = new Date() - new Date(timestamp);
@@ -509,13 +470,13 @@ function getTimeInfo(timestamp) {
 
     let label = '';
     if (days > 0) {
-        label = `${days}d ago`;
+        label = `منذ ${days} يوم`;
     } else if (hours > 0) {
-        label = `${hours}h ago`;
+        label = `منذ ${hours} ساعة`;
     } else if (mins < 1) {
-        label = 'Just now';
+        label = 'الآن';
     } else {
-        label = `${mins}m ago`;
+        label = `منذ ${mins} دقيقة`;
     }
 
     let textClass = '';
@@ -526,11 +487,10 @@ function getTimeInfo(timestamp) {
 }
 
 /**
- * Update order status
+ * تحديث حالة الطلب
  */
 async function updateStatus(id, newStatus) {
     try {
-        // Optimistic UI
         const o = orders.find(o => o.id === id);
         if (o) o.status = newStatus;
         renderDashboard();
@@ -542,19 +502,17 @@ async function updateStatus(id, newStatus) {
 
         if (error) throw error;
     } catch (err) {
-        console.error('Update failed:', err);
+        console.error('فشل التحديث:', err);
         await fetchActiveOrders();
     }
 }
 
 function playNotification() {
     if (DOM.notificationSound) {
-        DOM.notificationSound.play().catch(() => { });
+        DOM.notificationSound.play().catch(() => {});
     }
 }
 
-// Global scope for onclick
 window.updateStatus = updateStatus;
 
-// Start app
 document.addEventListener('DOMContentLoaded', init);

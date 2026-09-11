@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة الإدارة - راناغور</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/admin.css">
+    <link rel="icon" type="image/png" href="../assets/images/logo.png">
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+
+<body class="admin-body">
+
+    <!-- ===== شاشة الدخول ===== -->
+    <div id="loginScreen" class="login-screen">
+        <div class="login-card">
+            <div class="login-header">
+                <img src="../assets/images/logo.png" alt="شعار راناغور" class="login-logo">
+                <h1 class="login-title">لوحة الإدارة</h1>
+                <p class="login-subtitle">راناغور - إدارة القائمة</p>
+            </div>
+            <form id="loginForm" class="login-form" autocomplete="off">
+                <div class="form-group">
+                    <label for="loginPassword">كلمة المرور</label>
+                    <div class="input-wrapper">
+                        <i data-lucide="lock"></i>
+                        <input type="password" id="loginPassword" placeholder="أدخل كلمة المرور" required autofocus>
+                        <button type="button" id="togglePassword" class="btn-toggle-pw" aria-label="إظهار كلمة المرور">
+                            <i data-lucide="eye"></i>
+                        </button>
+                    </div>
+                </div>
+                <div id="loginError" class="login-error hidden">كلمة المرور غير صحيحة</div>
+                <button type="submit" class="btn btn-primary btn-full login-btn">
+                    <i data-lucide="log-in"></i>
+                    <span>تسجيل الدخول</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===== لوحة الإدارة ===== -->
+    <div id="adminPanel" class="admin-panel hidden">
+
+        <!-- شريط التنقل -->
+        <nav class="admin-nav">
+            <div class="admin-nav-container">
+                <div class="nav-brand">
+                    <img src="../assets/images/logo.png" alt="شعار راناغور" class="brand-logo-sm">
+                    <div>
+                        <span class="brand-name">راناغور</span>
+                        <span class="brand-tagline">لوحة الإدارة</span>
+                    </div>
+                </div>
+                <div class="admin-nav-actions">
+                    <button id="addNewItemBtn" class="btn btn-primary btn-sm">
+                        <i data-lucide="plus"></i>
+                        <span>إضافة صنف</span>
+                    </button>
+                    <button id="logoutBtn" class="btn btn-outline btn-sm">
+                        <i data-lucide="log-out"></i>
+                        <span>خروج</span>
+                    </button>
+                </div>
+            </div>
+        </nav>
+
+        <!-- إحصائيات -->
+        <div class="admin-stats">
+            <div class="stat-card">
+                <i data-lucide="utensils-crossed"></i>
+                <div>
+                    <span id="statTotal" class="stat-value">0</span>
+                    <span class="stat-label">إجمالي الأصناف</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <i data-lucide="check-circle"></i>
+                <div>
+                    <span id="statAvailable" class="stat-value">0</span>
+                    <span class="stat-label">متوفر</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <i data-lucide="x-circle"></i>
+                <div>
+                    <span id="statUnavailable" class="stat-value">0</span>
+                    <span class="stat-label">غير متوفر</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <i data-lucide="star"></i>
+                <div>
+                    <span id="statPopular" class="stat-value">0</span>
+                    <span class="stat-label">مميز</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- فلاتر التصنيف -->
+        <div class="admin-filters">
+            <button class="filter-btn active" data-category="all">الكل</button>
+            <button class="filter-btn" data-category="appetizer">مقبلات</button>
+            <button class="filter-btn" data-category="main">أطباق رئيسية</button>
+            <button class="filter-btn" data-category="grill">مشويات</button>
+            <button class="filter-btn" data-category="dessert">حلويات</button>
+            <button class="filter-btn" data-category="drinks">مشروبات</button>
+        </div>
+
+        <!-- قائمة الأصناف -->
+        <div id="menuGrid" class="admin-menu-grid"></div>
+        <div id="emptyState" class="empty-state hidden">
+            <i data-lucide="package-open"></i>
+            <p>لا توجد أصناف في هذا التصنيف</p>
+        </div>
+    </div>
+
+    <!-- ===== نافذة إضافة/تعديل صنف ===== -->
+    <div id="itemModal" class="modal hidden">
+        <div class="modal-backdrop"></div>
+        <div class="modal-container">
+            <div class="modal-content modal-lg">
+                <header class="modal-header">
+                    <h3 id="itemModalTitle" class="modal-title">إضافة صنف جديد</h3>
+                    <button id="closeItemModal" class="btn-close" aria-label="إغلاق">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </header>
+                <div class="modal-body">
+                    <form id="itemForm" class="admin-form">
+                        <input type="hidden" id="itemId">
+
+                        <div class="form-group">
+                            <label>الصورة</label>
+                            <div id="imageUploadArea" class="image-upload-area">
+                                <div id="imagePreview" class="image-preview hidden">
+                                    <img id="previewImg" src="" alt="معاينة">
+                                    <button type="button" id="removeImage" class="btn-remove-image" aria-label="حذف الصورة">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 18L18 6M6 6l12 12"/></svg>
+                                    </button>
+                                </div>
+                                <label for="itemImageFile" class="image-upload-label">
+                                    <i data-lucide="upload-cloud"></i>
+                                    <span>اضغط لرفع صورة</span>
+                                    <span class="upload-hint">JPG, PNG, WebP — حد أقصى 2MB</span>
+                                </label>
+                                <input type="file" id="itemImageFile" accept="image/jpeg,image/png,image/webp" class="sr-only">
+                            </div>
+                            <input type="hidden" id="itemImage">
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="itemName">اسم الصنف <span class="required">*</span></label>
+                                <input type="text" id="itemName" placeholder="مثال: حمص بالطحينة" required maxlength="100">
+                            </div>
+                            <div class="form-group">
+                                <label for="itemCategory">التصنيف <span class="required">*</span></label>
+                                <select id="itemCategory" required>
+                                    <option value="">اختر التصنيف</option>
+                                    <option value="appetizer">مقبلات</option>
+                                    <option value="main">أطباق رئيسية</option>
+                                    <option value="grill">مشويات</option>
+                                    <option value="dessert">حلويات</option>
+                                    <option value="drinks">مشروبات</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="itemDesc">الوصف</label>
+                            <textarea id="itemDesc" placeholder="وصف مختصر للصنف" maxlength="250" rows="3"></textarea>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="itemPrice">السعر (د.ع) <span class="required">*</span></label>
+                                <div class="input-wrapper">
+                                    <span class="input-prefix">د.ع</span>
+                                    <input type="number" id="itemPrice" placeholder="5000" min="0" step="500" required>
+                                </div>
+                            </div>
+                            <div class="form-group"></div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="itemAvailable" checked>
+                                    <span class="checkmark"></span>
+                                    متوفر
+                                </label>
+                            </div>
+                            <div class="form-group">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="itemPopular">
+                                    <span class="checkmark"></span>
+                                    صنف مميز
+                                </label>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <footer class="modal-footer">
+                    <button id="cancelItemModal" class="btn btn-outline">إلغاء</button>
+                    <button id="saveItemBtn" class="btn btn-primary">
+                        <i data-lucide="save"></i>
+                        <span>حفظ</span>
+                    </button>
+                </footer>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== نافذة تأكيد الحذف ===== -->
+    <div id="deleteModal" class="modal hidden">
+        <div class="modal-backdrop"></div>
+        <div class="modal-container">
+            <div class="modal-content modal-sm">
+                <header class="modal-header">
+                    <h3 class="modal-title">تأكيد الحذف</h3>
+                </header>
+                <div class="modal-body">
+                    <p class="delete-msg">هل أنت متأكد من حذف صنف "<span id="deleteItemName"></span>"?</p>
+                    <p class="delete-warning">لا يمكن التراجع عن هذا الإجراء</p>
+                </div>
+                <footer class="modal-footer">
+                    <button id="cancelDelete" class="btn btn-outline">إلغاء</button>
+                    <button id="confirmDelete" class="btn btn-danger">
+                        <i data-lucide="trash-2"></i>
+                        <span>حذف</span>
+                    </button>
+                </footer>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../js/supabase-config.js"></script>
+    <script src="../js/admin.js"></script>
+</body>
+
+</html>

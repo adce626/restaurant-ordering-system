@@ -23,7 +23,7 @@ body.kitchen-body {
         radial-gradient(circle at 0% 0%, rgba(255, 140, 0, 0.05) 0%, transparent 50%),
         radial-gradient(circle at 100% 100%, rgba(220, 20, 60, 0.05) 0%, transparent 50%);
     color: #fff;
-    font-family: 'Poppins', sans-serif;
+    font-family: 'Noto Kufi Arabic', 'Poppins', sans-serif;
     margin: 0;
     min-height: 100vh;
     min-height: 100dvh;
@@ -706,4 +706,49 @@ body.kitchen-body {
         padding: 4px 8px;
         font-size: 0.8rem;
     }
+}
+
+/* ==========================================
+   RTL SUPPORT FOR KITCHEN DASHBOARD
+   ========================================== */
+
+[dir="rtl"] .kitchen-body {
+    font-family: 'Noto Kufi Arabic', 'Poppins', sans-serif;
+}
+
+[dir="rtl"] .kitchen-nav-container {
+    flex-direction: row-reverse;
+}
+
+[dir="rtl"] .search-wrapper {
+    direction: rtl;
+}
+
+[dir="rtl"] .search-wrapper input {
+    text-align: right;
+}
+
+[dir="rtl"] .card-header {
+    flex-direction: row-reverse;
+}
+
+[dir="rtl"] .card-footer {
+    flex-direction: row-reverse;
+}
+
+[dir="rtl"] .card-item-row {
+    flex-direction: row-reverse;
+}
+
+[dir="rtl"] .item-name-wrapper {
+    flex-direction: row-reverse;
+}
+
+[dir="rtl"] .column-header {
+    flex-direction: row-reverse;
+}
+
+[dir="rtl"] .card-instructions {
+    border-left: none;
+    border-right: 2px solid var(--primary-orange);
 }
